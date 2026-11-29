@@ -25,24 +25,22 @@
   <img src="docs/screenshots/hero-4k-hdr-night.png" alt="GlassGrid You playing 4K 60fps HDR10 video in Night Mode with Liquid Glass sidebar" width="100%" />
 </p>
 
-## 🎬 76-Second Feature Walkthrough (1080p60 · Music & UI Sound Design)
+## 🎬 48-Second Visual Demo (1080p60 · Problem → Fix · Zero Captions)
 
 <p align="center">
   <a href="https://glassgridyou.com/guide.html">
-    <img src="docs/screenshots/walkthrough-poster.png" alt="Watch the 76-second 1080p60 showcase of GlassGrid You v1.5.0" width="100%" />
+    <img src="docs/screenshots/walkthrough-poster.png" alt="Watch the 48-second 1080p60 visual demo of GlassGrid You showing multi-service sign-in and 4-service simultaneous multiview" width="100%" />
   </a>
 </p>
 
-- **Interactive Video Guide & Shortcut Recipes:** **[glassgridyou.com/guide.html](https://glassgridyou.com/guide.html)**
-- **Direct 1080p60 MP4 (10 Embedded Chapters · 48 kHz Stereo AAC · Zero Voiceover):** **[GlassGrid-You-v1.5.0-Walkthrough.mp4](https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Walkthrough.mp4)** · **[Captions (.vtt)](docs/assets/walkthrough-v1.5.0.vtt)**
+- **Watch on the Website:** **[glassgridyou.com/guide.html](https://glassgridyou.com/guide.html)**
+- **Direct 1080p60 MP4 (48 kHz Stereo AAC · Zero Voiceover · Zero Captions):** **[GlassGrid-You-v1.5.0-Demo.mp4](https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Demo.mp4)**
 
-| Time | Chapter | Time | Chapter |
+| Time | Problem &rarr; Visual Fix | Time | Problem &rarr; Visual Fix |
 | :--- | :--- | :--- | :--- |
-| `0:00` | Intro — Everything GlassGrid You Can Do | `0:42` | Precision Film Study (`A-B Loop`, `−1f/+1f`, `21:9`) |
-| `0:04` | Day/Night Liquid Glass, 52pt Compact Header & `⌘K` | `0:50` | Persistent Notes Companion & Obsidian `.md` Export |
-| `0:14` | 4-Stream Quad-Box Multiview & Zero-Latency Solo | `0:54` | Opt-In Live Pulse Scoreboards & 1-Click DVR Mask |
-| `0:24` | Unified `+`, 18 Streaming Services, Clean-Box & AirPlay | `0:58` | Carbon Global Hotkeys, Stream Deck & 37 MCP Tools |
-| `0:32` | Floating Mini-Player, Ghost Mode (`⌥`) & Floating Grid | `1:08` | Highlights Finale & Native macOS Outro |
+| `0:00` | Scattered service tabs &amp; colliding audio &rarr; **4 Services in 1 Grid** | `0:22` | Videos buried or blocking clicks &rarr; **Floating Click-Through Ghost Mode** |
+| `0:12` | Crowded feeds across 10+ sites &rarr; **Sign Into All 18 Services + Clean Player** | `0:34` | Live sports score spoilers &rarr; **1-Click DVR Score Shield** |
+| `0:43` | Multi-Service Showcase &amp; `glassgridyou.com` | | |
 
 ---
 
