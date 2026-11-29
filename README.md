@@ -25,22 +25,22 @@
   <img src="docs/screenshots/hero-4k-hdr-night.png" alt="GlassGrid You playing 4K 60fps HDR10 video in Night Mode with Liquid Glass sidebar" width="100%" />
 </p>
 
-## 🎬 48-Second Visual Demo (1080p60 · Problem → Fix · Zero Captions)
+## 🎬 54-Second Visual Demo (1080p60 · Problem → Fix · Zero Captions)
 
 <p align="center">
   <a href="https://glassgridyou.com/guide.html">
-    <img src="docs/screenshots/walkthrough-poster.png" alt="Watch the 48-second 1080p60 visual demo of GlassGrid You showing multi-service sign-in and 4-service simultaneous multiview" width="100%" />
+    <img src="docs/screenshots/walkthrough-poster.png" alt="Watch the 54-second 1080p60 visual demo of GlassGrid You showing multi-service sign-in and 4-service simultaneous multiview" width="100%" />
   </a>
 </p>
 
 - **Watch on the Website:** **[glassgridyou.com/guide.html](https://glassgridyou.com/guide.html)**
-- **Direct 1080p60 MP4 (48 kHz Stereo AAC · Zero Voiceover · Zero Captions):** **[GlassGrid-You-v1.5.0-Demo.mp4](https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Demo.mp4)**
+- **Direct 1080p60 MP4 (48 kHz Stereo AAC · Zero Voiceover · Zero Captions):** **[GlassGrid-You-v1.5.0-Demo-v2.mp4](https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Demo-v2.mp4)**
 
 | Time | Problem &rarr; Visual Fix | Time | Problem &rarr; Visual Fix |
 | :--- | :--- | :--- | :--- |
-| `0:00` | Scattered service tabs &amp; colliding audio &rarr; **4 Services in 1 Grid** | `0:22` | Videos buried or blocking clicks &rarr; **Floating Click-Through Ghost Mode** |
-| `0:12` | Crowded feeds across 10+ sites &rarr; **Sign Into All 18 Services + Clean Player** | `0:34` | Live sports score spoilers &rarr; **1-Click DVR Score Shield** |
-| `0:43` | Multi-Service Showcase &amp; `glassgridyou.com` | | |
+| `0:00` | Cluttered streaming sites &amp; noisy feeds &rarr; **Sign Into All 18 Services + Clean-Box** | `0:25` | Videos hidden behind work or blocking clicks &rarr; **Floating Ghost Mode + 2×2 Grid** |
+| `0:13` | 4 separate browser windows &amp; audio chaos &rarr; **Watch 4 Services at Once + 1-Tap Solo** | `0:38` | Live sports score spoilers on delayed games &rarr; **1-Click DVR Score Shield** |
+| `0:48` | All Your Streaming · One Native Mac App (`glassgridyou.com`) | | |
 
 ---
 
