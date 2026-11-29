@@ -250,23 +250,61 @@
 
         <article id="ch08" class="guide-card">
           <div class="guide-card-meta">
-            <span class="section-label" style="margin:0;">Chapter 08 · Ecosystem</span>
+            <span class="section-label" style="margin:0;">Chapter 08 · Ecosystem &amp; One-Shot Plugins</span>
             <span class="guide-ts-pill">0:58 – 1:16</span>
           </div>
-          <h2>Carbon Global Hotkeys, Notch Island &amp; 37 MCP Tools</h2>
-          <p>Customize 9 system-wide Carbon global hotkeys with zero Accessibility prompts, scrub the hover-expanded Notch Island, and automate GlassGrid You via 37 local MCP tools, Raycast, Stream Deck &amp; Siri.</p>
+          <h2>One-Click Stream Deck, Raycast, CLI &amp; Connect All AI Clients</h2>
+          <p>Customize 9 system-wide Carbon global hotkeys with zero Accessibility prompts, scrub the hover-expanded Notch Island, install Stream Deck (auto-connecting with zero token paste), stage 8 Raycast Script Commands, link <code>glassgrid</code> CLI, and wire every detected AI MCP client in one click.</p>
           <div class="guide-keys">
-            <kbd>⌃⌥P</kbd><kbd>⌃⌥1–4</kbd><kbd>37 MCP</kbd><kbd>Stream Deck</kbd>
+            <kbd>⌃⌥P</kbd><kbd>⌃⌥1–4</kbd><kbd>37 MCP</kbd><kbd>1-Click Plugins</kbd>
           </div>
           <details class="guide-try-it">
             <summary>Try it on your Mac — Step-by-step recipe</summary>
             <ol>
               <li>Open <strong>Settings (<kbd>⌘,</kbd>) &rarr; Shortcuts</strong> to record custom global hotkeys without macOS Accessibility prompts.</li>
-              <li>Enable the owner-only UNIX socket or loopback HTTP server under <strong>Settings &rarr; AI &amp; Automation</strong>.</li>
-              <li>Copy ready-made MCP config snippets for Claude, Gemini CLI, Antigravity, Raycast, or Stream Deck.</li>
+              <li>Open <strong>Settings &rarr; AI &amp; Automation</strong> and under <strong>One-Click Plugins &amp; Hardware</strong> click <strong>Install</strong> for Elgato Stream Deck (zero-token auto-connect), <strong>Install</strong> for Raycast Script Pack, or <strong>Link CLI</strong>.</li>
+              <li>Click <strong>Connect All Detected</strong> to configure Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI in one step.</li>
             </ol>
           </details>
         </article>
+      </section>
+
+      <section class="guide-downloads" id="one-shot-downloads" aria-label="One-Click Downloads and Terminal Setup">
+        <div class="guide-downloads-head">
+          <div>
+            <span class="section-label" style="margin:0;">One-Shot Plugins &amp; CLI · <a href="changelog.html#preview-source">Preview in Source (main)</a></span>
+            <h2>One-Click Downloads &amp; Terminal Setup</h2>
+          </div>
+          <span class="release-status release-status--preview">Direct R2 Archives &amp; Source CLI</span>
+        </div>
+        <p class="guide-downloads-sub">
+          On <strong>main</strong> (preview ahead of the next notarized <code>.dmg</code>), GlassGrid You bundles offline installers directly inside <strong>Settings &rarr; AI &amp; Automation</strong>. You can also download the standalone verified archives below or run the bundled installer script from Terminal.
+        </p>
+
+        <div class="guide-downloads-grid">
+          <div class="guide-download-box">
+            <strong>Elgato Stream Deck Plugin (11 Actions &amp; Dial)</strong>
+            <p>Single-file Node 20 bundle with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> and automatic <code>401</code> token-rotation recovery.</p>
+            <span class="guide-download-meta">376,698 bytes · SHA-256: 7ef25017197ed2952be864a07bea16c48eee879f22df5df908f14492d8c9d4c7</span>
+            <div>
+              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download .streamDeckPlugin</a>
+            </div>
+          </div>
+
+          <div class="guide-download-box">
+            <strong>Raycast Script Commands Pack (8 Commands)</strong>
+            <p>Zero-dependency shell scripts (<code>now-playing.sh</code>, <code>play-pause.sh</code>, <code>toggle-mini-player.sh</code>, <code>toggle-ghost-mode.sh</code>, <code>sync-all-streams.sh</code>, <code>search-youtube.sh</code>, <code>bookmark-timestamp.sh</code>, <code>get-transcript.sh</code>) + bundled icon.</p>
+            <span class="guide-download-meta">12,572 bytes · SHA-256: e773bd995c34a16dea3325eb7897e079432ae3adad9fb5a834828a0f61301b60</span>
+            <div>
+              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Pack (.zip)</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-code-strip">
+          <strong>Terminal One-Liner (From Source Checkout &amp; CLI Verification)</strong>
+          <pre>./scripts/install-plugins.sh --all &amp;&amp; glassgrid status</pre>
+        </div>
       </section>
 
       <aside class="guide-timestamps" aria-label="Full chapter timestamps">

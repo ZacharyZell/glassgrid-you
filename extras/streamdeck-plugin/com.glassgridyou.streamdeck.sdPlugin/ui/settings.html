@@ -13,6 +13,9 @@
       --text: #ececec;
       --muted: #a6a6a6;
       --accent: #3b82f6;
+      --success-bg: rgba(34, 197, 94, 0.12);
+      --success-border: rgba(34, 197, 94, 0.35);
+      --success-text: #86efac;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; }
@@ -31,6 +34,25 @@
       border-radius: 8px;
       padding: 10px 12px;
       margin-bottom: 10px;
+    }
+    .auto-card {
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+    }
+    .auto-card-title {
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--success-text);
+      margin-bottom: 3px;
+    }
+    .auto-card-copy {
+      margin: 0;
+      font-size: 11px;
+      color: var(--text);
+      opacity: 0.9;
     }
     .group-title {
       font-weight: 600;
@@ -75,6 +97,13 @@
       margin: 4px 0 0;
       display: none;
     }
+    .saved {
+      font-size: 11px;
+      color: var(--success-text);
+      margin: 6px 0 0;
+      display: none;
+      text-align: center;
+    }
     button {
       width: 100%;
       padding: 7px 10px;
@@ -89,8 +118,15 @@
   </style>
 </head>
 <body>
+  <div class="auto-card">
+    <div class="auto-card-title">Auto-Connect Enabled</div>
+    <p class="auto-card-copy">
+      Leave <strong>HTTP Port</strong> and <strong>Bearer Token</strong> blank to auto-connect locally with zero copy-paste whenever Local HTTP MCP is enabled in GlassGrid You → Settings → AI &amp; Automation.
+    </p>
+  </div>
+
   <div class="group">
-    <div class="group-title">Local GlassGrid You MCP Connection</div>
+    <div class="group-title">Optional Manual Override</div>
     <div class="row">
       <label>
         <span>Loopback Host</span>
@@ -100,13 +136,13 @@
         </select>
       </label>
       <label>
-        <span>HTTP Port</span>
-        <input id="port" type="number" min="1024" max="65535" placeholder="41773" />
+        <span>HTTP Port (blank = auto)</span>
+        <input id="port" type="number" min="1024" max="65535" placeholder="Auto (41773)" />
       </label>
     </div>
     <label>
-      <span>Bearer Token</span>
-      <input id="bearerToken" type="password" autocomplete="off" placeholder="Copy from GlassGrid You Settings → AI &amp; Automation" />
+      <span>Bearer Token (blank = auto)</span>
+      <input id="bearerToken" type="password" autocomplete="off" placeholder="Auto-discovered locally (optional override)" />
     </label>
     <p class="hint">Strictly local loopback only (127.0.0.1 or localhost). Never leaves this Mac.</p>
     <p id="validationError" class="error"></p>
@@ -148,6 +184,7 @@
   </div>
 
   <button id="saveButton" type="button">Save Settings</button>
+  <p id="savedStatus" class="saved">Settings saved.</p>
 
   <script>
     (function () {
@@ -155,7 +192,7 @@
       let pluginUUID = "";
       let actionUUID = "";
       let actionSettings = {};
-      let globalSettings = { host: "127.0.0.1", port: 41773, bearerToken: "" };
+      let globalSettings = { host: "127.0.0.1", bearerToken: "" };
 
       const hostEl = document.getElementById("host");
       const portEl = document.getElementById("port");
@@ -165,6 +202,7 @@
       const abLoopEl = document.getElementById("abLoopAction");
       const dialModeEl = document.getElementById("dialMode");
       const errorEl = document.getElementById("validationError");
+      const savedEl = document.getElementById("savedStatus");
 
       function updateVisibleFields() {
         const isBookmark = actionUUID === "com.glassgridyou.streamdeck.add-bookmark";
@@ -187,7 +225,9 @@
 
       function populateUI() {
         hostEl.value = globalSettings.host === "localhost" ? "localhost" : "127.0.0.1";
-        portEl.value = String(globalSettings.port || 41773);
+        portEl.value = typeof globalSettings.port === "number" && Number.isInteger(globalSettings.port)
+          ? String(globalSettings.port)
+          : "";
         tokenEl.value = globalSettings.bearerToken || "";
         slotEl.value = actionSettings.slot ? String(actionSettings.slot) : "";
         noteEl.value = actionSettings.note || "";
@@ -198,19 +238,31 @@
 
       function saveAll() {
         const host = hostEl.value === "localhost" ? "localhost" : "127.0.0.1";
-        const port = Number.parseInt(portEl.value, 10);
-        if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-          errorEl.textContent = "Port must be between 1024 and 65535.";
-          errorEl.style.display = "block";
-          return;
+        const rawPort = (portEl.value || "").trim();
+        let parsedPort;
+        if (rawPort !== "") {
+          if (!/^\d+$/.test(rawPort)) {
+            errorEl.textContent = "Port must be an integer between 1024 and 65535 (or leave blank for auto).";
+            errorEl.style.display = "block";
+            return;
+          }
+          parsedPort = Number.parseInt(rawPort, 10);
+          if (!Number.isInteger(parsedPort) || parsedPort < 1024 || parsedPort > 65535) {
+            errorEl.textContent = "Port must be between 1024 and 65535 (or leave blank for auto).";
+            errorEl.style.display = "block";
+            return;
+          }
         }
         errorEl.style.display = "none";
 
-        globalSettings = {
+        const nextGlobal = {
           host,
-          port,
           bearerToken: (tokenEl.value || "").trim()
         };
+        if (parsedPort !== undefined) {
+          nextGlobal.port = parsedPort;
+        }
+        globalSettings = nextGlobal;
 
         const nextAction = {};
         if (slotEl.value) {
@@ -234,6 +286,8 @@
           websocket.send(JSON.stringify({ event: "setGlobalSettings", context: pluginUUID, payload: globalSettings }));
           websocket.send(JSON.stringify({ event: "setSettings", context: pluginUUID, payload: actionSettings }));
         }
+        savedEl.style.display = "block";
+        setTimeout(function () { savedEl.style.display = "none"; }, 2000);
       }
 
       document.getElementById("saveButton").addEventListener("click", saveAll);
@@ -256,7 +310,7 @@
           try {
             const msg = JSON.parse(evt.data);
             if (msg.event === "didReceiveGlobalSettings" && msg.payload && msg.payload.settings) {
-              globalSettings = Object.assign({ host: "127.0.0.1", port: 41773, bearerToken: "" }, msg.payload.settings);
+              globalSettings = Object.assign({ host: "127.0.0.1", bearerToken: "" }, msg.payload.settings);
               populateUI();
             } else if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
               actionSettings = msg.payload.settings;

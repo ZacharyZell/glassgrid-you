@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144" fill="none">
+  <defs>
+    <linearGradient id="glassSheen" x1="16" y1="8" x2="128" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.00"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="132" height="132" rx="22" fill="#141418"/>
+  <rect x="6" y="6" width="132" height="132" rx="22" fill="url(#glassSheen)"/>
+  <rect x="6.75" y="6.75" width="130.5" height="130.5" rx="21.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+  <g transform="translate(36 28) scale(3)">
+
+    <path d="M6.5 8.5H16.5C18.4 8.5 20 10.1 20 12C20 13.9 18.4 15.5 16.5 15.5H14" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <path d="M15.8 6L18.3 8.5L15.8 11" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M17.5 15.5H7.5C5.6 15.5 4 13.9 4 12C4 10.1 5.6 8.5 7.5 8.5H10" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <path d="M8.2 13L5.7 15.5L8.2 18" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="1.6" fill="#FFFFFF"/>
+  </g>
+</svg>

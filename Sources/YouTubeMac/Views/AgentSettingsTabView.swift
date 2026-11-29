@@ -8,6 +8,13 @@ struct AgentSettingsTabView: View {
     @Bindable var coordinator: AppCoordinator
 
     @State private var clientStatuses: [MCPClientKind: MCPClientInstallStatus] = [:]
+    @State private var detectedClients: [MCPClientKind] = []
+    @State private var streamDeckStatus: PluginInstallStatus = .notInstalled
+    @State private var raycastStatus: PluginInstallStatus = .notInstalled
+    @State private var cliSymlinkStatus: PluginInstallStatus = .notInstalled
+    @State private var pluginFeedbackMessage: String?
+    @State private var pluginFeedbackIsError: Bool = false
+    @State private var pluginFeedbackClearTask: Task<Void, Never>?
     @State private var selectedHTTPClient: MCPClientKind = .claudeCode
     @State private var httpPortText: String = ""
     @State private var revealToken: Bool = false
@@ -25,6 +32,7 @@ struct AgentSettingsTabView: View {
 
         Form {
             controlSection(settings: settings)
+            oneClickPluginsSection(settings: settings)
             mcpClientsSection
             httpServerSection(settings: settings)
             siriAndShortcutsSection
@@ -34,7 +42,7 @@ struct AgentSettingsTabView: View {
         .padding(.vertical, 4)
         .onAppear {
             httpPortText = String(coordinator.settings.agentHTTPPort)
-            refreshAllClientStatuses()
+            refreshAllStatuses()
         }
         .alert("Rotate Local HTTP Bearer Token?", isPresented: $showRotateConfirm) {
             Button("Cancel", role: .cancel) {}
@@ -123,11 +131,260 @@ struct AgentSettingsTabView: View {
         .accessibilityLabel("Automation socket status: \(text)")
     }
 
-    // MARK: - Section 2: MCP Clients (stdio)
+    // MARK: - Section 2: One-Click Plugins & Hardware
+
+    @ViewBuilder
+    private func oneClickPluginsSection(settings: AppSettings) -> some View {
+        Section("One-Click Plugins & Hardware") {
+            streamDeckPluginRow(settings: settings)
+            raycastScriptsRow(settings: settings)
+            cliSymlinkRow
+
+            if let pluginFeedbackMessage {
+                Text(pluginFeedbackMessage)
+                    .font(AppFont.caption)
+                    .foregroundStyle(pluginFeedbackIsError ? AppleTheme.accentText : AppleTheme.textSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func streamDeckPluginRow(settings: AppSettings) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.md) {
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    HStack(spacing: AppSpacing.sm) {
+                        Text("Elgato Stream Deck")
+                            .font(AppFont.body)
+                        pluginStatusPill(streamDeckStatus, installedTitle: "Installed")
+                    }
+                    Text("11 Actions & Dial · Auto-connects")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Button("Reveal") {
+                    let outcome = OneShotPluginInstaller.revealStreamDeckPlugin()
+                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                }
+                .controlSize(.small)
+                .fixedSize()
+
+                Button(pluginInstallButtonTitle(for: streamDeckStatus, defaultTitle: "Install")) {
+                    let didEnableControl = !settings.agentControlEnabled
+                    let didEnableHTTP = !settings.agentHTTPServerEnabled
+                    if didEnableControl {
+                        settings.agentControlEnabled = true
+                    }
+                    if didEnableHTTP {
+                        settings.agentHTTPServerEnabled = true
+                    }
+                    bridge.reconcileServerState()
+
+                    let outcome = OneShotPluginInstaller.installStreamDeckPlugin(
+                        didAutoEnableAutomation: didEnableControl,
+                        didAutoEnableHTTP: didEnableHTTP
+                    )
+                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                    refreshAllPluginStatuses()
+                }
+                .controlSize(.small)
+                .fixedSize()
+            }
+
+            if case .conflict(let path, let detail) = streamDeckStatus {
+                Text("\(detail) (\(path))")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            } else if case .error(let detail) = streamDeckStatus {
+                Text(detail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            }
+        }
+        .padding(.vertical, AppSpacing.xxs)
+    }
+
+    @ViewBuilder
+    private func raycastScriptsRow(settings: AppSettings) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.md) {
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    HStack(spacing: AppSpacing.sm) {
+                        Text("Raycast Script Pack")
+                            .font(AppFont.body)
+                        pluginStatusPill(raycastStatus, installedTitle: "Installed")
+                    }
+                    Text("8 Commands · Zero dependencies")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Button("Folder") {
+                    let outcome = OneShotPluginInstaller.openRaycastScriptsFolder()
+                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                }
+                .controlSize(.small)
+                .fixedSize()
+
+                Button(pluginInstallButtonTitle(for: raycastStatus, defaultTitle: "Install")) {
+                    let didEnableControl = !settings.agentControlEnabled
+                    if didEnableControl {
+                        settings.agentControlEnabled = true
+                    }
+                    bridge.reconcileServerState()
+
+                    let outcome = OneShotPluginInstaller.installRaycastScriptPack(
+                        didAutoEnableAutomation: didEnableControl
+                    )
+                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                    refreshAllPluginStatuses()
+                }
+                .controlSize(.small)
+                .fixedSize()
+            }
+
+            if case .conflict(_, let detail) = raycastStatus {
+                Text(detail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            } else if case .error(let detail) = raycastStatus {
+                Text(detail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            }
+        }
+        .padding(.vertical, AppSpacing.xxs)
+    }
+
+    @ViewBuilder
+    private var cliSymlinkRow: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.md) {
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    HStack(spacing: AppSpacing.sm) {
+                        Text("Terminal CLI (glassgrid)")
+                            .font(AppFont.body)
+                        pluginStatusPill(cliSymlinkStatus, installedTitle: "Linked")
+                    }
+                    if case .installed(_, let path) = cliSymlinkStatus {
+                        Text(path)
+                            .font(AppFont.mono(10))
+                            .foregroundStyle(AppleTheme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else if case .updateAvailable(_, _, let path) = cliSymlinkStatus {
+                        Text("Update symlink at \(path)")
+                            .font(AppFont.mono(10))
+                            .foregroundStyle(AppleTheme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text("PATH & MCP stdio server")
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppleTheme.textSecondary)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                switch cliSymlinkStatus {
+                case .installed:
+                    Button("Remove") {
+                        let outcome = OneShotPluginInstaller.removeCLISymlink()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                case .updateAvailable:
+                    Button("Update") {
+                        let outcome = OneShotPluginInstaller.installCLISymlink()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                    Button("Remove") {
+                        let outcome = OneShotPluginInstaller.removeCLISymlink()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                case .notInstalled, .hostAppNotInstalled, .conflict, .error:
+                    Button("Link CLI") {
+                        let outcome = OneShotPluginInstaller.installCLISymlink()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                }
+            }
+
+            if case .conflict(_, let detail) = cliSymlinkStatus {
+                Text(detail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            } else if case .error(let detail) = cliSymlinkStatus {
+                Text(detail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.accentText)
+            }
+        }
+        .padding(.vertical, AppSpacing.xxs)
+    }
+
+    private func pluginInstallButtonTitle(for status: PluginInstallStatus, defaultTitle: String) -> String {
+        switch status {
+        case .installed: return "Reinstall"
+        case .updateAvailable: return "Update"
+        default: return defaultTitle
+        }
+    }
+
+    @ViewBuilder
+    private func pluginStatusPill(_ status: PluginInstallStatus, installedTitle: String) -> some View {
+        let (title, color): (String, Color) = {
+            switch status {
+            case .installed: return (installedTitle, AppleTheme.positive)
+            case .updateAvailable: return ("Update Needed", AppleTheme.warning)
+            case .hostAppNotInstalled: return ("App Not Found", AppleTheme.textSecondary)
+            case .conflict: return ("Conflict", AppleTheme.accentText)
+            case .error: return ("Error", AppleTheme.accentText)
+            case .notInstalled: return ("Not Installed", AppleTheme.textSecondary)
+            }
+        }()
+        Text(title)
+            .font(AppFont.micro(weight: .medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, AppSpacing.sm)
+            .padding(.vertical, AppSpacing.xxs)
+            .background(color.opacity(0.14), in: Capsule())
+    }
+
+    // MARK: - Section 3: MCP Clients (stdio)
+
+    private var pendingDetectedClientsCount: Int {
+        detectedClients.filter { client in
+            switch clientStatuses[client] ?? .notConfigured {
+            case .notConfigured, .needsUpdate, .legacyDetected:
+                return true
+            case .installed, .error:
+                return false
+            }
+        }.count
+    }
 
     @ViewBuilder
     private var mcpClientsSection: some View {
         let binaryPath = MCPClientInstaller.resolvedCLIBinaryPath()
+        let pendingCount = pendingDetectedClientsCount
         Section("MCP Clients (Recommended · Local stdio)") {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 HStack(spacing: AppSpacing.md) {
@@ -154,6 +411,35 @@ struct AgentSettingsTabView: View {
                     Text("Uses owner-only Unix socket IPC with zero tokens stored in client config files.")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
+                }
+            }
+
+            if pendingCount > 0 {
+                HStack(spacing: AppSpacing.md) {
+                    Text("\(detectedClients.count) detected AI client\(detectedClients.count == 1 ? "" : "s") ready to connect")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                    Spacer()
+                    Button("Connect All Detected (\(pendingCount))") {
+                        if !coordinator.settings.agentControlEnabled {
+                            coordinator.settings.agentControlEnabled = true
+                        }
+                        bridge.reconcileServerState()
+                        let result = MCPClientInstaller.installAllDetected()
+                        refreshAllClientStatuses()
+                        if result.failures.isEmpty {
+                            let names = result.configured.map(\.displayName).joined(separator: ", ")
+                            showFeedback(
+                                names.isEmpty ? "All detected AI clients are already configured." : "Configured \(names).",
+                                isError: false
+                            )
+                        } else {
+                            let errSummary = result.failures.map { "\($0.0.displayName): \($0.1)" }.joined(separator: "; ")
+                            showFeedback("Configured \(result.configured.count); failed: \(errSummary)", isError: true)
+                        }
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
                 }
             }
 
@@ -233,6 +519,10 @@ struct AgentSettingsTabView: View {
                     .fixedSize()
                 case .needsUpdate, .notConfigured, .legacyDetected, .error:
                     Button(statusLabelForInstall(status)) {
+                        if !coordinator.settings.agentControlEnabled {
+                            coordinator.settings.agentControlEnabled = true
+                        }
+                        bridge.reconcileServerState()
                         switch MCPClientInstaller.install(client: client) {
                         case .success(let msg):
                             showFeedback(msg, isError: false)
@@ -504,12 +794,35 @@ struct AgentSettingsTabView: View {
         return fmt
     }()
 
+    private func refreshAllStatuses() {
+        refreshAllPluginStatuses()
+        refreshAllClientStatuses()
+    }
+
+    private func refreshAllPluginStatuses() {
+        streamDeckStatus = OneShotPluginInstaller.streamDeckStatus()
+        raycastStatus = OneShotPluginInstaller.raycastPackStatus()
+        cliSymlinkStatus = OneShotPluginInstaller.cliSymlinkStatus()
+    }
+
     private func refreshAllClientStatuses() {
         var next: [MCPClientKind: MCPClientInstallStatus] = [:]
         for client in MCPClientKind.allCases {
             next[client] = MCPClientInstaller.status(for: client)
         }
         clientStatuses = next
+        detectedClients = MCPClientInstaller.detectedClients()
+    }
+
+    private func showPluginFeedback(_ message: String, isError: Bool) {
+        pluginFeedbackClearTask?.cancel()
+        pluginFeedbackMessage = message
+        pluginFeedbackIsError = isError
+        pluginFeedbackClearTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(5000))
+            guard !Task.isCancelled else { return }
+            pluginFeedbackMessage = nil
+        }
     }
 
     private func applyPortInput() {

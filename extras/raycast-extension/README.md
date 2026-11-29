@@ -4,11 +4,13 @@ Official TypeScript Raycast extension for **GlassGrid You** (`v1.4.1+`), invokin
 
 ## Prerequisites
 
-1. Install **GlassGrid You v1.4.1+** in `/Applications/GlassGrid You.app`.
-2. Open **GlassGrid You → Settings → AI & Automation** and turn on **Enable AI & Automation**:
-   - **Read-Only** allows `Now Playing` and `Get Video Transcript`.
-   - **Playback & Navigation** allows `Toggle Play / Pause`, `Search YouTube`, `Toggle Floating Mini-Player`, `Toggle Ghost Mode`, `Sync All Multiview Streams`, and `Open Streaming Service`.
-   - **Full Control** is required for `Bookmark Current Timestamp`.
+1. Install **GlassGrid You v1.5.0+** in `/Applications/GlassGrid You.app`.
+2. Open **GlassGrid You → Settings → AI & Automation**:
+   - Click **Enable AI & Automation** (or let the 1-click installer enable the required permission tier):
+     - **Read-Only** allows `Now Playing` and `Get Video Transcript`.
+     - **Playback & Navigation** allows `Toggle Play / Pause`, `Search YouTube`, `Toggle Floating Mini-Player`, `Toggle Ghost Mode`, `Sync All Multiview Streams`, and `Open Streaming Service`.
+     - **Full Control** is required for `Bookmark Current Timestamp`.
+   - Optionally click **Install CLI Symlink** under **One-Click Plugins & Hardware** to link `glassgrid` into `~/.local/bin/glassgrid` (or run `./scripts/install-plugins.sh --cli`). The extension checks `/Applications/GlassGrid You.app/Contents/MacOS/glassgrid`, `/opt/homebrew/bin/glassgrid`, `/usr/local/bin/glassgrid`, and `~/.local/bin/glassgrid`.
 
 ## Commands
 

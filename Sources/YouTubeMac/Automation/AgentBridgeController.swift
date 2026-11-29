@@ -76,12 +76,15 @@ public final class AgentBridgeController: AgentCommandExecutor {
                     currentHTTPToken = tokenStore.loadOrCreateToken()
                 }
                 httpServer?.start(port: settings.agentHTTPPort, bearerToken: currentHTTPToken)
+                try? tokenStore.writeConnectionInfo(port: settings.agentHTTPPort, enabled: true)
             } else {
                 httpServer?.stop()
+                try? tokenStore.writeConnectionInfo(port: settings.agentHTTPPort, enabled: false)
             }
         } else {
             unixSocketServer?.stop()
             httpServer?.stop()
+            try? tokenStore.writeConnectionInfo(port: settings.agentHTTPPort, enabled: false)
         }
     }
 
@@ -90,6 +93,12 @@ public final class AgentBridgeController: AgentCommandExecutor {
         let next = tokenStore.rotateToken()
         currentHTTPToken = next
         httpServer?.updateBearerToken(next)
+        if let settings = coordinator?.settings {
+            try? tokenStore.writeConnectionInfo(
+                port: settings.agentHTTPPort,
+                enabled: settings.agentControlEnabled && settings.agentHTTPServerEnabled
+            )
+        }
         return next
     }
 
@@ -130,6 +139,10 @@ public final class AgentBridgeController: AgentCommandExecutor {
         guard !isShutDown else { return }
         isShutDown = true
         notifyWindowReady()
+        try? tokenStore.writeConnectionInfo(
+            port: coordinator?.settings.agentHTTPPort ?? AgentHTTPConnectionInfo.defaultPort,
+            enabled: false
+        )
         unixSocketServer?.stopSynchronously()
         httpServer?.stopSynchronously()
     }

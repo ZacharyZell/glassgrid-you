@@ -2,12 +2,18 @@ import { Toast, showHUD, showToast } from "@raycast/api";
 import { execFile } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import { access } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
 export const GLASSGRID_CLI_PATH = "/Applications/GlassGrid You.app/Contents/MacOS/glassgrid";
-const FALLBACK_CLI_PATHS = ["/opt/homebrew/bin/glassgrid", "/usr/local/bin/glassgrid"] as const;
+const FALLBACK_CLI_PATHS = [
+  "/opt/homebrew/bin/glassgrid",
+  "/usr/local/bin/glassgrid",
+  join(homedir(), ".local", "bin", "glassgrid"),
+] as const;
 const DEFAULT_TIMEOUT_MS = 5000;
 
 export interface AgentCommandOutcome<T = Record<string, unknown>> {

@@ -4,10 +4,12 @@
   "description": "Official Stream Deck & Stream Deck+ plugin for GlassGrid You (local Streamable HTTP MCP client).",
   "private": true,
   "type": "module",
-  "main": "com.glassgridyou.streamdeck.sdPlugin/bin/plugin.js",
+  "main": "com.glassgridyou.streamdeck.sdPlugin/bin/plugin.cjs",
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "generate-icons": "node scripts/generate-icons.mjs",
+    "build": "tsc --noEmit && node scripts/generate-icons.mjs && node -e \"require('node:fs').rmSync('com.glassgridyou.streamdeck.sdPlugin/bin/plugin.js',{force:true})\" && esbuild src/plugin.ts --bundle --platform=node --target=node20 --format=cjs --outfile=com.glassgridyou.streamdeck.sdPlugin/bin/plugin.cjs",
+    "test": "node --test test/mcp-client.test.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
+    "esbuild": "^0.25.0",
     "typescript": "^5.5.4"
   },
   "license": "MIT"

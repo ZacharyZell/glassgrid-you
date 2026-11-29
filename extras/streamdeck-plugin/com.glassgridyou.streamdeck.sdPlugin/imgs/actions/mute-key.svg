@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144" fill="none">
+  <defs>
+    <linearGradient id="glassSheen" x1="16" y1="8" x2="128" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.00"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="132" height="132" rx="22" fill="#141418"/>
+  <rect x="6" y="6" width="132" height="132" rx="22" fill="url(#glassSheen)"/>
+  <rect x="6.75" y="6.75" width="130.5" height="130.5" rx="21.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+  <g transform="translate(36 28) scale(3)">
+
+    <path d="M4 9.5H7.8L12.8 5.5V18.5L7.8 14.5H4C3.45 14.5 3 14.05 3 13.5V10.5C3 9.95 3.45 9.5 4 9.5Z" fill="#FFFFFF"/>
+    <path d="M16 9L21 15M21 9L16 15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

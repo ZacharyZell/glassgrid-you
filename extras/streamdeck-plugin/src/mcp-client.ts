@@ -7,7 +7,22 @@ export type AllowedLoopbackHost = "127.0.0.1" | "localhost";
 export interface MCPConnectionConfig {
   host?: string;
   port?: number;
+  bearerToken?: string;
+}
+
+export interface ResolvedMCPConnectionConfig {
+  host: AllowedLoopbackHost;
+  port: number;
   bearerToken: string;
+}
+
+export interface GlassGridMCPClientOptions {
+  discoverConnection?: () => MCPConnectionConfig | Promise<MCPConnectionConfig>;
+  onUnauthorizedRefresh?: () =>
+    | MCPConnectionConfig
+    | null
+    | undefined
+    | Promise<MCPConnectionConfig | null | undefined>;
 }
 
 export interface MCPToolCallOutcome {
@@ -58,6 +73,30 @@ export function buildLoopbackMCPEndpoint(hostRaw?: string, portRaw?: number): st
   return parsed.toString();
 }
 
+function normalizeLoopbackHost(hostRaw?: string): AllowedLoopbackHost {
+  const normalized = (hostRaw ?? DEFAULT_MCP_HOST).trim().toLowerCase();
+  if (normalized !== "127.0.0.1" && normalized !== "localhost") {
+    throw new MCPError(
+      `Refusing non-loopback MCP host "${normalized}". Only 127.0.0.1 or localhost is permitted.`,
+      undefined,
+      "invalid_loopback_host"
+    );
+  }
+  return normalized;
+}
+
+function normalizePort(portRaw?: number): number {
+  const port = portRaw ?? DEFAULT_MCP_PORT;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new MCPError(
+      `Invalid local MCP port "${String(port)}". Expected an integer between 1024 and 65535.`,
+      undefined,
+      "invalid_port"
+    );
+  }
+  return port;
+}
+
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -65,50 +104,114 @@ function sleepMs(ms: number): Promise<void> {
 /**
  * Streamable HTTP (`2025-06-18`) MCP client strictly bound to `127.0.0.1` / `localhost`.
  * Performs `initialize` + `notifications/initialized` session handshake, caches `Mcp-Session-Id`,
- * re-initializes on `404` expired sessions, and backs off on `429`.
+ * re-initializes on `404` expired sessions, refreshes once on `401` when in auto-discovery mode,
+ * and backs off on `429`.
  */
 export class GlassGridMCPClient {
-  private config: MCPConnectionConfig;
+  private manualConfig: MCPConnectionConfig;
+  private activeConfig: ResolvedMCPConnectionConfig | null = null;
+  private readonly options: GlassGridMCPClientOptions;
   private sessionId: string | null = null;
   private requestCounter = 1;
   private initPromise: Promise<string> | null = null;
 
-  constructor(config: MCPConnectionConfig) {
-    this.config = { ...config };
+  constructor(config: MCPConnectionConfig = {}, options: GlassGridMCPClientOptions = {}) {
+    this.manualConfig = { ...config };
+    this.options = { ...options };
   }
 
   updateConfig(config: MCPConnectionConfig): void {
-    const endpointChanged =
-      (config.host ?? DEFAULT_MCP_HOST) !== (this.config.host ?? DEFAULT_MCP_HOST) ||
-      (config.port ?? DEFAULT_MCP_PORT) !== (this.config.port ?? DEFAULT_MCP_PORT) ||
-      config.bearerToken !== this.config.bearerToken;
+    const prevHost = this.manualConfig.host?.trim().toLowerCase() ?? "";
+    const nextHost = config.host?.trim().toLowerCase() ?? "";
+    const prevPort = this.manualConfig.port ?? null;
+    const nextPort = config.port ?? null;
+    const prevToken = (this.manualConfig.bearerToken ?? "").trim();
+    const nextToken = (config.bearerToken ?? "").trim();
 
-    this.config = { ...config };
-    if (endpointChanged) {
+    const configChanged = prevHost !== nextHost || prevPort !== nextPort || prevToken !== nextToken;
+    this.manualConfig = { ...config };
+    if (configChanged) {
+      this.activeConfig = null;
       this.sessionId = null;
       this.initPromise = null;
     }
   }
 
-  private get endpoint(): string {
-    return buildLoopbackMCPEndpoint(this.config.host, this.config.port);
+  private hasManualBearerToken(): boolean {
+    return (this.manualConfig.bearerToken ?? "").trim().length > 0;
   }
 
-  private requireBearerToken(): string {
-    const token = (this.config.bearerToken ?? "").trim();
-    if (!token) {
+  private hasManualHost(): boolean {
+    return typeof this.manualConfig.host === "string" && this.manualConfig.host.trim().length > 0;
+  }
+
+  private hasManualPort(): boolean {
+    return typeof this.manualConfig.port === "number" && Number.isInteger(this.manualConfig.port);
+  }
+
+  private async resolveEffectiveConfig(): Promise<ResolvedMCPConnectionConfig> {
+    if (this.hasManualBearerToken()) {
+      const resolved: ResolvedMCPConnectionConfig = {
+        host: normalizeLoopbackHost(this.manualConfig.host),
+        port: normalizePort(this.manualConfig.port),
+        bearerToken: (this.manualConfig.bearerToken ?? "").trim()
+      };
+      buildLoopbackMCPEndpoint(resolved.host, resolved.port);
+      this.activeConfig = resolved;
+      return resolved;
+    }
+
+    if (this.activeConfig) {
+      return this.activeConfig;
+    }
+
+    const resolver = this.options.discoverConnection ?? this.options.onUnauthorizedRefresh;
+    if (!resolver) {
       throw new MCPError(
-        "Missing Bearer token. Configure it in Stream Deck Property Inspector from GlassGrid You → Settings → AI & Automation.",
+        "Missing Bearer token. Enable Local HTTP MCP in GlassGrid You → Settings → AI & Automation or enter a token in Stream Deck Property Inspector.",
         401,
         "missing_bearer_token"
       );
     }
-    return token;
+
+    const discovered = await resolver();
+    if (!discovered) {
+      throw new MCPError(
+        "Missing Bearer token. Enable Local HTTP MCP in GlassGrid You → Settings → AI & Automation or enter a token in Stream Deck Property Inspector.",
+        401,
+        "missing_bearer_token"
+      );
+    }
+    const token = (discovered.bearerToken ?? "").trim();
+    if (!token) {
+      throw new MCPError(
+        "Missing Bearer token. Enable Local HTTP MCP in GlassGrid You → Settings → AI & Automation or enter a token in Stream Deck Property Inspector.",
+        401,
+        "missing_bearer_token"
+      );
+    }
+
+    const resolved: ResolvedMCPConnectionConfig = {
+      host: normalizeLoopbackHost(this.hasManualHost() ? this.manualConfig.host : discovered.host),
+      port: normalizePort(this.hasManualPort() ? this.manualConfig.port : discovered.port),
+      bearerToken: token
+    };
+    buildLoopbackMCPEndpoint(resolved.host, resolved.port);
+    this.activeConfig = resolved;
+    return resolved;
   }
 
-  private buildHeaders(includeSession: boolean): Record<string, string> {
+  private buildHeaders(effective: ResolvedMCPConnectionConfig, includeSession: boolean): Record<string, string> {
+    const token = effective.bearerToken.trim();
+    if (!token) {
+      throw new MCPError(
+        "Missing Bearer token. Configure it in Stream Deck Property Inspector or enable Local HTTP MCP in GlassGrid You.",
+        401,
+        "missing_bearer_token"
+      );
+    }
     const headers: Record<string, string> = {
-      "Authorization": `Bearer ${this.requireBearerToken()}`,
+      "Authorization": `Bearer ${token}`,
       "Content-Type": "application/json",
       "Accept": "application/json",
       "MCP-Protocol-Version": MCP_PROTOCOL_VERSION
@@ -120,20 +223,23 @@ export class GlassGridMCPClient {
   }
 
   private async postJSONRPC(
+    effective: ResolvedMCPConnectionConfig,
     payload: Record<string, unknown>,
     includeSession: boolean,
     maxRateLimitRetries = 2
   ): Promise<{ status: number; sessionHeader: string | null; json: Record<string, unknown> | null }> {
+    const endpoint = buildLoopbackMCPEndpoint(effective.host, effective.port);
     let attempt = 0;
     while (true) {
-      const response = await fetch(this.endpoint, {
+      const response = await fetch(endpoint, {
         method: "POST",
-        headers: this.buildHeaders(includeSession),
+        headers: this.buildHeaders(effective, includeSession),
         body: JSON.stringify(payload)
       });
 
       if (response.status === 401) {
         this.sessionId = null;
+        this.initPromise = null;
         throw new MCPError(
           "Unauthorized (401): Bearer token rejected by GlassGrid You.",
           401,
@@ -174,7 +280,7 @@ export class GlassGridMCPClient {
     }
   }
 
-  async ensureSession(): Promise<string> {
+  private async ensureSessionWithConfig(effective: ResolvedMCPConnectionConfig): Promise<string> {
     if (this.sessionId) {
       return this.sessionId;
     }
@@ -186,6 +292,7 @@ export class GlassGridMCPClient {
       try {
         const initId = this.requestCounter++;
         const initRes = await this.postJSONRPC(
+          effective,
           {
             jsonrpc: "2.0",
             id: initId,
@@ -221,6 +328,7 @@ export class GlassGridMCPClient {
         this.sessionId = sid;
 
         await this.postJSONRPC(
+          effective,
           {
             jsonrpc: "2.0",
             method: "notifications/initialized"
@@ -237,8 +345,17 @@ export class GlassGridMCPClient {
     return this.initPromise;
   }
 
-  async callTool(name: string, args: Record<string, unknown> = {}): Promise<MCPToolCallOutcome> {
-    await this.ensureSession();
+  async ensureSession(): Promise<string> {
+    const effective = await this.resolveEffectiveConfig();
+    return this.ensureSessionWithConfig(effective);
+  }
+
+  private async executeToolCall(
+    effective: ResolvedMCPConnectionConfig,
+    name: string,
+    args: Record<string, unknown>
+  ): Promise<MCPToolCallOutcome> {
+    await this.ensureSessionWithConfig(effective);
 
     const makePayload = () => ({
       jsonrpc: "2.0",
@@ -250,13 +367,13 @@ export class GlassGridMCPClient {
       }
     });
 
-    let res = await this.postJSONRPC(makePayload(), true);
+    let res = await this.postJSONRPC(effective, makePayload(), true);
 
     // 404 indicates an evicted or expired Mcp-Session-Id: re-initialize once and retry.
     if (res.status === 404) {
       this.sessionId = null;
-      await this.ensureSession();
-      res = await this.postJSONRPC(makePayload(), true);
+      await this.ensureSessionWithConfig(effective);
+      res = await this.postJSONRPC(effective, makePayload(), true);
     }
 
     if (res.status < 200 || res.status >= 300) {
@@ -291,5 +408,59 @@ export class GlassGridMCPClient {
     }
 
     return { ok: true, message: `${name} ok` };
+  }
+
+  async callTool(name: string, args: Record<string, unknown> = {}): Promise<MCPToolCallOutcome> {
+    let retriedAuth = false;
+
+    while (true) {
+      const effective = await this.resolveEffectiveConfig();
+      try {
+        return await this.executeToolCall(effective, name, args);
+      } catch (err) {
+        if (err instanceof MCPError && err.statusCode === 401 && err.errorCode === "unauthorized") {
+          this.sessionId = null;
+          this.initPromise = null;
+
+          const isAutoDiscovery = !this.hasManualBearerToken();
+          const refreshHook = this.options.onUnauthorizedRefresh;
+
+          if (retriedAuth || !isAutoDiscovery || !refreshHook) {
+            throw err;
+          }
+
+          const refreshed = await refreshHook();
+          const refreshedToken = (refreshed?.bearerToken ?? "").trim();
+          if (!refreshed || !refreshedToken) {
+            throw err;
+          }
+
+          const refreshedHost = normalizeLoopbackHost(
+            this.hasManualHost() ? this.manualConfig.host : (refreshed.host ?? effective.host)
+          );
+          const refreshedPort = normalizePort(
+            this.hasManualPort() ? this.manualConfig.port : (refreshed.port ?? effective.port)
+          );
+          buildLoopbackMCPEndpoint(refreshedHost, refreshedPort);
+
+          if (
+            refreshedToken === effective.bearerToken &&
+            refreshedPort === effective.port &&
+            refreshedHost === effective.host
+          ) {
+            throw err;
+          }
+
+          this.activeConfig = {
+            host: refreshedHost,
+            port: refreshedPort,
+            bearerToken: refreshedToken
+          };
+          retriedAuth = true;
+          continue;
+        }
+        throw err;
+      }
+    }
   }
 }

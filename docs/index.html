@@ -229,29 +229,34 @@
 
           <article class="showcase showcase--reverse" id="automation">
             <div class="showcase-copy">
-              <span class="section-label">AI, Hotkeys, Raycast &amp; Stream Deck · <a href="changelog.html#v1-5-0">Updated in v1.5.0</a></span>
-              <h3>Operate GlassGrid You with Claude, Gemini, Grok, Siri, Raycast &amp; Stream Deck.</h3>
-              <p>Connect your local AI assistant or macOS Shortcuts workflow via Apple's App Intents, Raycast script commands, or the bundled Model Context Protocol (MCP) server—strictly opt-in, off by default, and local to your Mac.</p>
+              <span class="section-label">One-Shot Plugins &amp; AI · <a href="changelog.html#preview-source">Preview in Source (main)</a></span>
+              <h3>1-Click Stream Deck, Raycast, CLI &amp; Connect All AI Clients.</h3>
+              <p>Install hardware plugins, Raycast Script Commands, the <code>glassgrid</code> CLI symlink, or every detected AI assistant in a single click inside <strong>Settings &rarr; AI &amp; Automation</strong>—strictly opt-in, off by default, and local to your Mac.</p>
               <ul class="feature-bullets">
-                <li><strong>37 MCP Tools &amp; 5 Read-Only Resources:</strong> Bundled <code>glassgrid</code> CLI &amp; stdio MCP server (including <code>ab_loop_control</code>, <code>set_video_aspect</code>, <code>step_frame</code>, <code>manage_watch_queue</code>, <code>manage_video_notes</code>, <code>get_transcript</code>, <code>sync_multiview_all</code>, <code>toggle_ghost_mode</code>, and <code>add_bookmark</code>) with 1-click config installation for <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong>, plus opt-in <code>127.0.0.1</code> Streamable HTTP MCP.</li>
-                <li><strong>Siri, Shortcuts, Carbon Global Hotkeys, Raycast &amp; Stream Deck:</strong> 14 native App Intents (10 App Shortcuts), customizable zero-Accessibility Carbon global hotkeys (including <code>⌃⌥P</code> &amp; <code>⌃⌥1&ndash;4</code>), Raycast script &amp; TypeScript extension packs, and an official TypeScript <strong>Elgato Stream Deck Plugin</strong> under <code>extras/streamdeck-plugin/</code>.</li>
-                <li><strong>Zero-Trust Local Security:</strong> Owner-only UNIX socket IPC (zero tokens in stdio configs), 3 permission tiers, live Activity Log, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
+                <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
+                <li><strong>Connect All Detected AI Clients &amp; 37 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 37 MCP tools, 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys (<code>⌃⌥P</code> &amp; <code>⌃⌥1&ndash;4</code>).</li>
+                <li><strong>Zero-Trust Local Security:</strong> Owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP with 256-bit Bearer token, 3 permission tiers, live Activity Log, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
               </ul>
+              <div class="showcase-actions">
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
+                <a class="btn btn-glass btn-sm" href="guide.html#one-shot-downloads">Setup Guide &amp; SHA-256 &rarr;</a>
+              </div>
             </div>
             <div class="showcase-media">
               <div class="settings-pedestal">
                 <div class="settings-frame">
                   <img
                     src="screenshots/ai-automation-settings-night.png"
-                    alt="GlassGrid You Settings AI and Automation panel showing Socket Ready, permission tiers, and 1-click Claude, Gemini, Grok, and Antigravity MCP setup"
-                    width="1200"
-                    height="1240"
+                    alt="GlassGrid You Settings AI and Automation panel showing Socket Ready, permission tiers, and One-Click Plugins for Stream Deck, Raycast, and Terminal CLI"
+                    width="1320"
+                    height="1320"
                     loading="lazy"
                     decoding="async">
                 </div>
                 <div class="pedestal-caption" aria-hidden="true">
                   <span class="pedestal-pill">37 MCP Tools</span>
-                  <span class="pedestal-pill">14 Siri Intents</span>
+                  <span class="pedestal-pill">1-Click Plugins</span>
                   <span class="pedestal-pill">Off by Default</span>
                 </div>
               </div>

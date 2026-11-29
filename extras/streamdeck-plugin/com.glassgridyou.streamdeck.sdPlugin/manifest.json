@@ -6,7 +6,9 @@
   "Author": "GlassGrid You",
   "Description": "Control playback, Mini-Player, Ghost Mode, Multiview grid, A-B Loop, bookmarks, and Stream Deck+ dials in GlassGrid You over local Streamable HTTP MCP.",
   "Category": "GlassGrid You",
-  "CodePath": "bin/plugin.js",
+  "CategoryIcon": "imgs/category-icon",
+  "Icon": "imgs/plugin-icon",
+  "CodePath": "bin/plugin.cjs",
   "PropertyInspectorPath": "ui/settings.html",
   "SDKVersion": 2,
   "Software": {
@@ -19,86 +21,148 @@
     }
   ],
   "Nodejs": {
-    "Version": "20",
-    "Debug": "enabled"
+    "Version": "20"
   },
   "Actions": [
     {
       "UUID": "com.glassgridyou.streamdeck.play-pause",
       "Name": "Play / Pause",
+      "Icon": "imgs/actions/play-pause-icon",
       "Tooltip": "Toggle play/pause on the active video or target Multiview slot.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/play-pause-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.mute",
       "Name": "Mute / Unmute",
+      "Icon": "imgs/actions/mute-icon",
       "Tooltip": "Toggle audio mute on the active video or target Multiview slot.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/mute-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.mini-player",
       "Name": "Mini-Player",
+      "Icon": "imgs/actions/mini-player-icon",
       "Tooltip": "Toggle the always-on-top Floating Mini-Player or Floating Multiview Grid.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/mini-player-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.ghost-mode",
       "Name": "Ghost Mode",
+      "Icon": "imgs/actions/ghost-mode-icon",
       "Tooltip": "Toggle click-through Ghost Mode on the Floating Mini-Player.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/ghost-mode-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.multiview",
       "Name": "Multiview",
+      "Icon": "imgs/actions/multiview-icon",
       "Tooltip": "Toggle Multiview grid mode in the active GlassGrid You window.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/multiview-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.sync-all",
       "Name": "Sync All",
+      "Icon": "imgs/actions/sync-all-icon",
       "Tooltip": "Synchronize all active Multiview tiles to live edge or primary VOD timestamp.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/sync-all-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.solo-tile",
       "Name": "Solo Tile",
+      "Icon": "imgs/actions/solo-tile-icon",
       "Tooltip": "Toggle Solo Tile zoom for a configured Multiview slot (1-4).",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/solo-tile-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.focus-audio",
       "Name": "Focus Audio",
+      "Icon": "imgs/actions/focus-audio-icon",
       "Tooltip": "Switch exclusive Multiview audio focus to a configured slot (1-4).",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/focus-audio-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.add-bookmark",
       "Name": "Add Bookmark",
+      "Icon": "imgs/actions/add-bookmark-icon",
       "Tooltip": "Save a timestamped bookmark for the active video (requires Full Control).",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/add-bookmark-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.ab-loop",
       "Name": "Toggle A-B Loop",
+      "Icon": "imgs/actions/ab-loop-icon",
       "Tooltip": "Toggle, set A/B, or clear the A-B loop range on the active video.",
       "Controllers": ["Keypad"],
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/ab-loop-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     },
     {
       "UUID": "com.glassgridyou.streamdeck.media-dial",
       "Name": "Media Dial (Seek / Volume / Frame)",
+      "Icon": "imgs/actions/media-dial-icon",
       "Tooltip": "Rotate to scrub timeline, adjust volume, or step video frames; press to cycle mode or tap to toggle play/pause.",
       "Controllers": ["Encoder"],
       "Encoder": {
+        "Icon": "imgs/actions/media-dial-icon",
+        "background": "imgs/actions/media-dial-bg",
         "layout": "$B1",
         "TriggerDescription": {
           "Rotate": "Scrub timeline, adjust volume, or step frames",
@@ -106,7 +170,12 @@
           "Touch": "Toggle Play / Pause"
         }
       },
-      "States": [{ "TitleAlignment": "bottom" }]
+      "States": [
+        {
+          "Image": "imgs/actions/media-dial-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
     }
   ]
 }

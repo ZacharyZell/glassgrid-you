@@ -30,6 +30,158 @@ public enum MCPClientInstaller {
             || FileManager.default.isExecutableFile(atPath: MCPClientConfigMerger.defaultBinaryPath)
     }
 
+    /// Strictly read-only detection of whether an AI client app, config directory, or CLI binary is present
+    /// on this Mac. Never creates files or directories and never spawns subprocesses.
+    public static func isClientDetected(_ client: MCPClientKind, homeDirectory: String = NSHomeDirectory()) -> Bool {
+        isClientDetected(
+            client,
+            homeDirectory: homeDirectory,
+            environmentPATH: ProcessInfo.processInfo.environment["PATH"],
+            includeSystemPaths: true
+        )
+    }
+
+    static func isClientDetected(
+        _ client: MCPClientKind,
+        homeDirectory: String,
+        environmentPATH: String?,
+        includeSystemPaths: Bool
+    ) -> Bool {
+        let fm = FileManager.default
+        let configPath = client.resolvedConfigPath(homeDirectory: homeDirectory)
+        if fm.fileExists(atPath: configPath) {
+            return true
+        }
+        if let legacyPath = client.resolvedLegacyConfigPath(homeDirectory: homeDirectory),
+           fm.fileExists(atPath: legacyPath) {
+            return true
+        }
+
+        switch client {
+        case .claudeDesktop:
+            let userApp = (homeDirectory as NSString).appendingPathComponent("Applications/Claude.app")
+            let appSupportDir = (homeDirectory as NSString).appendingPathComponent("Library/Application Support/Claude")
+            if fm.fileExists(atPath: userApp) || fm.fileExists(atPath: appSupportDir) {
+                return true
+            }
+            return includeSystemPaths && fm.fileExists(atPath: "/Applications/Claude.app")
+
+        case .claudeCode:
+            let claudeDir = (homeDirectory as NSString).appendingPathComponent(".claude")
+            if fm.fileExists(atPath: claudeDir) {
+                return true
+            }
+            return isExecutableDetected(
+                binaryName: "claude",
+                homeDirectory: homeDirectory,
+                environmentPATH: environmentPATH,
+                includeSystemPaths: includeSystemPaths
+            )
+
+        case .geminiCLI:
+            let geminiDir = (homeDirectory as NSString).appendingPathComponent(".gemini")
+            if fm.fileExists(atPath: geminiDir) {
+                return true
+            }
+            return isExecutableDetected(
+                binaryName: "gemini",
+                homeDirectory: homeDirectory,
+                environmentPATH: environmentPATH,
+                includeSystemPaths: includeSystemPaths
+            )
+
+        case .antigravity:
+            let userApp = (homeDirectory as NSString).appendingPathComponent("Applications/Antigravity.app")
+            let antigravityDir = (homeDirectory as NSString).appendingPathComponent(".gemini/antigravity")
+            if fm.fileExists(atPath: userApp) || fm.fileExists(atPath: antigravityDir) {
+                return true
+            }
+            if includeSystemPaths && fm.fileExists(atPath: "/Applications/Antigravity.app") {
+                return true
+            }
+            return isExecutableDetected(
+                binaryName: "agy",
+                homeDirectory: homeDirectory,
+                environmentPATH: environmentPATH,
+                includeSystemPaths: includeSystemPaths
+            )
+
+        case .grokCLI:
+            let grokDir = (homeDirectory as NSString).appendingPathComponent(".grok")
+            if fm.fileExists(atPath: grokDir) {
+                return true
+            }
+            return isExecutableDetected(
+                binaryName: "grok",
+                homeDirectory: homeDirectory,
+                environmentPATH: environmentPATH,
+                includeSystemPaths: includeSystemPaths
+            )
+        }
+    }
+
+    public static func detectedClients(homeDirectory: String = NSHomeDirectory()) -> [MCPClientKind] {
+        MCPClientKind.allCases.filter { isClientDetected($0, homeDirectory: homeDirectory) }
+    }
+
+    /// Configures all detected AI clients that are currently `.notConfigured`, `.needsUpdate`, or `.legacyDetected`.
+    /// Leaves already `.installed` clients untouched and skips any client whose existing config fails validation.
+    public static func installAllDetected(
+        homeDirectory: String = NSHomeDirectory()
+    ) -> (configured: [MCPClientKind], failures: [(MCPClientKind, String)]) {
+        var configured: [MCPClientKind] = []
+        var failures: [(MCPClientKind, String)] = []
+
+        for client in detectedClients(homeDirectory: homeDirectory) {
+            switch status(for: client, homeDirectory: homeDirectory) {
+            case .installed:
+                continue
+            case .error(let detail):
+                failures.append((client, detail))
+            case .notConfigured, .needsUpdate, .legacyDetected:
+                switch install(client: client, homeDirectory: homeDirectory) {
+                case .success:
+                    configured.append(client)
+                case .failure(let error):
+                    failures.append((client, error.localizedDescription))
+                }
+            }
+        }
+        return (configured, failures)
+    }
+
+    private static func isExecutableDetected(
+        binaryName: String,
+        homeDirectory: String,
+        environmentPATH: String?,
+        includeSystemPaths: Bool
+    ) -> Bool {
+        let fm = FileManager.default
+        var candidateDirs: [String] = [
+            (homeDirectory as NSString).appendingPathComponent(".local/bin"),
+            (homeDirectory as NSString).appendingPathComponent(".npm-global/bin")
+        ]
+        if includeSystemPaths {
+            candidateDirs.append(contentsOf: ["/opt/homebrew/bin", "/usr/local/bin"])
+        }
+        if let environmentPATH {
+            for entry in environmentPATH.split(separator: ":").map(String.init) where !entry.isEmpty {
+                let expanded = (entry as NSString).expandingTildeInPath
+                if !includeSystemPaths && (expanded == "/opt/homebrew/bin" || expanded == "/usr/local/bin") {
+                    continue
+                }
+                candidateDirs.append(expanded)
+            }
+        }
+        for dir in candidateDirs {
+            let candidate = (dir as NSString).appendingPathComponent(binaryName)
+            if fm.isExecutableFile(atPath: candidate) {
+                return true
+            }
+        }
+        return false
+    }
+
     public static func status(for client: MCPClientKind, homeDirectory: String = NSHomeDirectory()) -> MCPClientInstallStatus {
         let binaryPath = resolvedCLIBinaryPath()
         let targetPath = client.resolvedConfigPath(homeDirectory: homeDirectory)

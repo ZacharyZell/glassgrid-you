@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100" fill="none">
+  <defs>
+    <linearGradient id="dialGlass" x1="0" y1="0" x2="200" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2028"/>
+      <stop offset="55%" stop-color="#141418"/>
+      <stop offset="100%" stop-color="#0F1014"/>
+    </linearGradient>
+    <linearGradient id="dialSheen" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.00"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="100" rx="12" fill="url(#dialGlass)"/>
+  <rect width="200" height="100" rx="12" fill="url(#dialSheen)"/>
+  <rect x="0.75" y="0.75" width="198.5" height="98.5" rx="11.25" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+</svg>

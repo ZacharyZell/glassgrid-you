@@ -1,44 +1,73 @@
 import streamDeck, {
   action,
+  DialAction,
   DialDownEvent,
   DialRotateEvent,
+  KeyAction,
   KeyDownEvent,
   SingletonAction,
   TouchTapEvent,
   WillAppearEvent
 } from "@elgato/streamdeck";
-import { DEFAULT_MCP_HOST, DEFAULT_MCP_PORT, GlassGridMCPClient } from "./mcp-client.js";
+import { discoverLocalMCPConnection } from "./local-discovery.js";
+import { GlassGridMCPClient } from "./mcp-client.js";
 
-interface GlobalPluginSettings {
+type GlobalPluginSettings = {
   host?: string;
-  port?: number;
+  port?: number | string;
   bearerToken?: string;
-}
+};
 
-interface ActionSettings {
+type ActionSettings = {
   slot?: number;
   note?: string;
   abLoopAction?: "toggle" | "set_a" | "set_b" | "clear";
   dialMode?: DialMode;
-}
+};
 
 type DialMode = "seek" | "volume" | "frame";
 
 const DIAL_MODES: DialMode[] = ["seek", "volume", "frame"];
 
-const mcpClient = new GlassGridMCPClient({
-  host: DEFAULT_MCP_HOST,
-  port: DEFAULT_MCP_PORT,
-  bearerToken: ""
-});
+const mcpClient = new GlassGridMCPClient(
+  {
+    host: undefined,
+    port: undefined,
+    bearerToken: ""
+  },
+  {
+    discoverConnection: () => discoverLocalMCPConnection(),
+    onUnauthorizedRefresh: () => discoverLocalMCPConnection()
+  }
+);
 
 let cachedVolumePercent = 75;
 
+function parseOptionalPort(rawPort: number | string | undefined): number | undefined {
+  if (typeof rawPort === "number") {
+    return Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : undefined;
+  }
+  if (typeof rawPort === "string") {
+    const trimmed = rawPort.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isInteger(parsed) && parsed >= 1024 && parsed <= 65535 ? parsed : undefined;
+  }
+  return undefined;
+}
+
 function applyGlobalSettings(settings: GlobalPluginSettings | undefined): void {
+  const rawHost = typeof settings?.host === "string" ? settings.host.trim().toLowerCase() : "";
+  const host = rawHost === "localhost" || rawHost === "127.0.0.1" ? rawHost : undefined;
+  const port = parseOptionalPort(settings?.port);
+  const bearerToken = typeof settings?.bearerToken === "string" ? settings.bearerToken.trim() : "";
+
   mcpClient.updateConfig({
-    host: settings?.host ?? DEFAULT_MCP_HOST,
-    port: typeof settings?.port === "number" ? settings.port : DEFAULT_MCP_PORT,
-    bearerToken: settings?.bearerToken ?? ""
+    host,
+    port,
+    bearerToken
   });
 }
 
@@ -151,17 +180,26 @@ export class MediaDialAction extends SingletonAction<ActionSettings> {
   }
 
   private async updateDialFeedback(
-    actionObj: { setFeedback(feedback: Record<string, unknown>): Promise<void>; setTitle(title: string): Promise<void> },
+    actionObj: DialAction<ActionSettings> | KeyAction<ActionSettings>,
     mode: DialMode,
     detail?: string
   ): Promise<void> {
     const valueText = detail ?? this.modeLabel(mode);
     await actionObj.setTitle(valueText);
-    await actionObj.setFeedback({
-      title: `GlassGrid (${mode.toUpperCase()})`,
-      value: valueText,
-      indicator: mode === "volume" ? { value: cachedVolumePercent } : undefined
-    });
+    if (actionObj.isDial()) {
+      if (mode === "volume") {
+        await actionObj.setFeedback({
+          title: `GlassGrid (${mode.toUpperCase()})`,
+          value: valueText,
+          indicator: { value: cachedVolumePercent }
+        });
+      } else {
+        await actionObj.setFeedback({
+          title: `GlassGrid (${mode.toUpperCase()})`,
+          value: valueText
+        });
+      }
+    }
   }
 
   override async onWillAppear(ev: WillAppearEvent<ActionSettings>): Promise<void> {
@@ -206,12 +244,13 @@ export class MediaDialAction extends SingletonAction<ActionSettings> {
   }
 
   override async onTouchTap(ev: TouchTapEvent<ActionSettings>): Promise<void> {
+    const mode: DialMode = ev.payload.settings.dialMode ?? "seek";
     try {
       await mcpClient.callTool("playback_control", {
         action: "toggle_play_pause",
         ...slotArgs(ev.payload.settings)
       });
-      await ev.action.showOk();
+      await this.updateDialFeedback(ev.action, mode, "Play/Pause");
     } catch (err) {
       streamDeck.logger.error("GlassGrid You touch tap failed:", err);
       await ev.action.showAlert();
