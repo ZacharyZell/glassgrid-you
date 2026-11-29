@@ -6,6 +6,27 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.5.1</title>
+      <pubDate>Sun, 29 Nov 2026 21:15:09 +0000</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.5.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.5.1</h2>
+        <ul>
+          <li><strong>One-Click Plugins &amp; Hardware Installers:</strong> Install the bundled <strong>Elgato Stream Deck Plugin</strong> (11 actions + Stream Deck+ Media Dial), <strong>8-command Raycast Script Pack</strong> (including <code>now-playing.sh</code> &amp; bundled icon), and <code>~/.local/bin/glassgrid</code> CLI symlink directly inside <strong>Settings &rarr; AI &amp; Automation</strong>.</li>
+          <li><strong>Zero-Token-Paste Stream Deck Auto-Connect &amp; <code>401</code> Recovery:</strong> Writes a private <code>0600</code> non-secret loopback descriptor (<code>http-connection.json</code>) so Stream Deck connects automatically with no manual port or Bearer token copy-paste and recovers automatically on token rotation.</li>
+          <li><strong>Connect All Detected AI Assistants:</strong> Configure Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI in a single click using fail-closed <code>0600</code> / <code>O_NOFOLLOW</code> config writes with zero stored secrets.</li>
+          <li><strong>Hardening &amp; Release Quality:</strong> Single-file self-contained <code>esbuild</code> Stream Deck bundle (zero <code>node_modules</code>), 166 Swift unit tests + 14 Stream Deck plugin tests, and an updated 54-second visual walkthrough on <a href="https://glassgridyou.com/guide.html">glassgridyou.com/guide.html</a>.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.5.1.dmg"
+        sparkle:edSignature="UopMxgNX10U/NkST1XXuQOb5thxr7daNwfajQFiKAUGpPhqR/8CoQg8w5IrhqB6/5MOksBmxFuz4qgXicozJCw=="
+        length="11054365"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.5.0</title>
       <pubDate>Sat, 28 Nov 2026 00:32:41 +0000</pubDate>
       <sparkle:version>10</sparkle:version>

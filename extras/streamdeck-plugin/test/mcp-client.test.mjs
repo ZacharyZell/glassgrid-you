@@ -587,7 +587,7 @@ describe("Bundled bin/plugin.cjs, Stream Deck WS runtime, and manifest/asset int
         "-info",
         JSON.stringify({
           application: { language: "en", platform: "mac", version: "6.5.0" },
-          plugin: { uuid: "com.glassgridyou.streamdeck", version: "1.5.0.0" },
+          plugin: { uuid: "com.glassgridyou.streamdeck", version: "1.5.1.0" },
           devicePixelRatio: 2,
           devices: [
             {

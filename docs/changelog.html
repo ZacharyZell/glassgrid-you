@@ -76,16 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.5.0</strong>, Build 10).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.5.1</strong>, Build 11).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#preview-source">
-            <span class="jump-dot jump-dot--preview" aria-hidden="true"></span>
-            <span>Preview (main)</span>
+          <a class="release-jump-pill" href="#v1-5-1">
+            <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.5.1</span>
           </a>
           <a class="release-jump-pill" href="#v1-5-0">
-            <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.5.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-4-1">
@@ -154,21 +154,21 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card" id="preview-source">
+        <article class="release-card release-card--latest" id="v1-5-1">
           <div class="release-header">
             <div class="release-title-row">
-              <h2 class="release-version">Preview · Source (<code>main</code>)</h2>
-              <span class="release-status release-status--preview">Preview · Source (main)</span>
+              <h2 class="release-version">v1.5.1</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 11</span>
             </div>
             <div class="release-meta-row">
-              <time datetime="2026-11-28">Nov 28, 2026</time>
-              <span>Unnotarized Source Ahead of v1.5.0 Build 10 .dmg</span>
-              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/commits/main" target="_blank" rel="noopener noreferrer">View Commits on main &rarr;</a>
+              <time datetime="2026-11-29">Nov 29, 2026</time>
+              <span>DMG: 11,054,365 bytes</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/1db7315...main" target="_blank" rel="noopener noreferrer">Diff v1.5.0 &rarr; v1.5.1 &rarr;</a>
             </div>
           </div>
 
           <div class="release-delta-summary">
-            <p><strong>Compared to v1.5.0 (Build 10):</strong> Transforms AI, Stream Deck, Raycast, and CLI setup into a zero-friction 1-click experience directly inside <strong>Settings &rarr; AI &amp; Automation</strong> and via standalone R2 distribution archives—eliminating manual Bearer-token copy-paste for Stream Deck, adding 1-click <strong>Connect All Detected</strong> across all 5 AI MCP clients, expanding Raycast Script Commands to 8 scripts with a bundled icon, and verifying <strong>166 Swift unit tests</strong>.</p>
+            <p><strong>Compared to v1.5.0 (Build 10):</strong> Transforms AI, Stream Deck, Raycast, and CLI setup into a zero-friction 1-click experience directly inside <strong>Settings &rarr; AI &amp; Automation</strong> and via standalone R2 distribution archives—eliminating manual Bearer-token copy-paste for Stream Deck, adding 1-click <strong>Connect All Detected</strong> across all 5 AI MCP clients, expanding Raycast Script Commands to 8 scripts with a bundled icon, shipping an updated 54-second visual walkthrough, and verifying <strong>166 Swift unit tests</strong>.</p>
             <div class="delta-pills">
               <span class="delta-pill">+1-Click Plugins &amp; Hardware UI</span>
               <span class="delta-pill">+Stream Deck Auto-Connect &amp; 401 Recovery</span>
@@ -185,7 +185,7 @@
                 <li><strong>One-Click Plugins &amp; Hardware Section (<code>OneShotPluginInstaller</code>):</strong> Added dedicated <strong>Install / Update / Reveal</strong> controls in <strong>Settings &rarr; AI &amp; Automation</strong> for the bundled <strong>Elgato Stream Deck</strong> plugin (11 actions: 10 keypad actions + Stream Deck+ Dial), <strong>Raycast Script Pack</strong> (staged to <code>~/Library/Application Support/GlassGridYou/RaycastScripts/</code>), and <strong>Terminal CLI</strong> (<code>~/.local/bin/glassgrid</code> symlink).</li>
                 <li><strong>Zero-Token-Paste Stream Deck Auto-Discovery &amp; <code>401</code> Rotation Recovery:</strong> Added non-secret <code>http-connection.json</code> loopback descriptor (<code>host</code>, <code>port</code>, <code>enabled</code>, <code>updatedAt</code>) in <code>AgentTokenStore</code> and hardened Node <code>src/local-discovery.ts</code> in <code>extras/streamdeck-plugin/</code> with automatic single-retry <code>401</code> token-rotation refresh&mdash;removing manual port and Bearer-token copy-paste from Stream Deck Property Inspector setup.</li>
                 <li><strong><code>Connect All Detected</code> AI MCP Installer:</strong> Added read-only client detection and 1-click batch configuration across <strong>Claude Desktop</strong>, <strong>Claude Code</strong>, <strong>Gemini CLI</strong>, <strong>Antigravity</strong>, and <strong>Grok CLI</strong>.</li>
-                <li><strong>Standalone Plugin Packaging, Installer Script &amp; R2 Archives:</strong> Added <code>scripts/package-plugins.sh</code>, <code>scripts/install-plugins.sh</code>, bundled <code>Plugins/</code> resource embedding in <code>scripts/bundle.sh</code>, and verified R2 downloads (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.5.0.streamDeckPlugin</code></a> &amp; <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.0.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.5.0.zip</code></a>).</li>
+                <li><strong>Standalone Plugin Packaging, Installer Script &amp; R2 Archives:</strong> Added <code>scripts/package-plugins.sh</code>, <code>scripts/install-plugins.sh</code>, bundled <code>Plugins/</code> resource embedding in <code>scripts/bundle.sh</code>, and verified R2 downloads (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin</code></a> &amp; <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.1.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.5.1.zip</code></a>).</li>
                 <li><strong>Raycast <code>now-playing.sh</code> &amp; Bundled Icons:</strong> Added <code>now-playing.sh</code> (bringing Raycast Script Commands from <code>7 &rarr; 8</code>) with <code>icon.png</code>, deterministic Stream Deck SVG/PNG action &amp; category icons, and Raycast TypeScript extension icon assets.</li>
                 <li><strong>54-Second Visual Problem &rarr; Fix Demo (Kinetic Pop-Ups &middot; Zero Captions):</strong> Added a 54s 1080p60 visual before-and-after showcase (<a href="guide.html"><code>GlassGrid-You-v1.5.0-Demo-v2.mp4</code></a>) with kinetic Liquid Glass Problem &rarr; Fix pop-up cards highlighting signing into all 18 streaming services first (not just YouTube), watching 4 different services side by side in 1 grid, click-through Mini-Player Ghost Mode &amp; Floating 2&times;2 Grid, and 1-click DVR Score Shielding&mdash;with zero closed captions and zero voiceover.</li>
               </ul>
@@ -215,16 +215,16 @@
           </div>
         </article>
 
-        <article class="release-card release-card--latest" id="v1-5-0">
+        <article class="release-card" id="v1-5-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.5.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 10</span>
+              <span class="release-status release-status--signed">Signed .dmg · Sparkle Build 10</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-11-28">Nov 28, 2026</time>
               <span>DMG: 10,575,043 bytes</span>
-              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/b409804...main" target="_blank" rel="noopener noreferrer">Diff v1.4.1 &rarr; v1.5.0 &rarr;</a>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/b409804...1db7315" target="_blank" rel="noopener noreferrer">Diff v1.4.1 &rarr; v1.5.0 &rarr;</a>
             </div>
           </div>
 

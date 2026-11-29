@@ -5,7 +5,7 @@ Official TypeScript Stream Deck & Stream Deck+ plugin (`SDKVersion: 2`, macOS 13
 ## 1-Click Install (Zero Token Copy-Paste)
 
 1. Open **GlassGrid You → Settings → AI & Automation** and turn on **AI & Automation** and **Local Streamable HTTP MCP**.
-2. Click **Install Stream Deck Plugin** in Settings (or double-click `GlassGrid-You-StreamDeck-v1.5.0.streamDeckPlugin`).
+2. Click **Install Stream Deck Plugin** in Settings (or double-click `GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin`).
 3. Drag any GlassGrid You action onto your Stream Deck or Stream Deck+ — no Bearer token or port copy-paste required!
 
 Leaving **HTTP Port** and **Bearer Token** blank in the Stream Deck Property Inspector (`ui/settings.html`) keeps **Auto-Connect** active. If GlassGrid You rotates `http-token` or changes its local port, the plugin refreshes automatically from `~/Library/Application Support/GlassGridYou/` and retries once.
