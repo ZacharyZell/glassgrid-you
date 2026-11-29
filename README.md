@@ -2,7 +2,7 @@
 
 **A native, distraction-free macOS client for YouTube & YouTube TV — built with Swift 6, SwiftUI, AppKit, and WebKit.**
 
-🌐 **Official Website:** **[glassgridyou.com](https://glassgridyou.com)** · 📋 **Release Log:** **[glassgridyou.com/changelog.html](https://glassgridyou.com/changelog.html)**
+🌐 **Official Website:** **[glassgridyou.com](https://glassgridyou.com)** · 🎬 **Walkthrough:** **[glassgridyou.com/guide.html](https://glassgridyou.com/guide.html)** · 📋 **Release Log:** **[glassgridyou.com/changelog.html](https://glassgridyou.com/changelog.html)**
 
 [![CI](https://github.com/ZacharyZell/glassgrid-you/actions/workflows/ci.yml/badge.svg)](https://github.com/ZacharyZell/glassgrid-you/actions/workflows/ci.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14.0%2B%20(Liquid%20Glass%20on%20macOS%2026%2B)-000000?logo=apple)
@@ -24,6 +24,25 @@
 <p align="center">
   <img src="docs/screenshots/hero-4k-hdr-night.png" alt="GlassGrid You playing 4K 60fps HDR10 video in Night Mode with Liquid Glass sidebar" width="100%" />
 </p>
+
+## 🎬 76-Second Feature Walkthrough (1080p60 · Music & UI Sound Design)
+
+<p align="center">
+  <a href="https://glassgridyou.com/guide.html">
+    <img src="docs/screenshots/walkthrough-poster.png" alt="Watch the 76-second 1080p60 showcase of GlassGrid You v1.5.0" width="100%" />
+  </a>
+</p>
+
+- **Interactive Video Guide & Shortcut Recipes:** **[glassgridyou.com/guide.html](https://glassgridyou.com/guide.html)**
+- **Direct 1080p60 MP4 (10 Embedded Chapters · 48 kHz Stereo AAC · Zero Voiceover):** **[GlassGrid-You-v1.5.0-Walkthrough.mp4](https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Walkthrough.mp4)** · **[Captions (.vtt)](docs/assets/walkthrough-v1.5.0.vtt)**
+
+| Time | Chapter | Time | Chapter |
+| :--- | :--- | :--- | :--- |
+| `0:00` | Intro — Everything GlassGrid You Can Do | `0:42` | Precision Film Study (`A-B Loop`, `−1f/+1f`, `21:9`) |
+| `0:04` | Day/Night Liquid Glass, 52pt Compact Header & `⌘K` | `0:50` | Persistent Notes Companion & Obsidian `.md` Export |
+| `0:14` | 4-Stream Quad-Box Multiview & Zero-Latency Solo | `0:54` | Opt-In Live Pulse Scoreboards & 1-Click DVR Mask |
+| `0:24` | Unified `+`, 18 Streaming Services, Clean-Box & AirPlay | `0:58` | Carbon Global Hotkeys, Stream Deck & 37 MCP Tools |
+| `0:32` | Floating Mini-Player, Ghost Mode (`⌥`) & Floating Grid | `1:08` | Highlights Finale & Native macOS Outro |
 
 ---
 
