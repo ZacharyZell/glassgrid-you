@@ -1,0 +1,17 @@
+# GlassGrid You Changelog
+
+## [Initial Version] - {PR_MERGE_DATE}
+
+Initial release of the GlassGrid You extension for Raycast (compatible with GlassGrid You v1.5.1+).
+
+### Added
+
+- **Now Playing**: Inspect active video metadata, playback status, timeline progress, chapters, and description, with quick Play/Pause, Mute/Unmute, Bookmark, and Copy URL actions.
+- **Search YouTube**: Launch a YouTube search directly in a new GlassGrid You tab.
+- **Toggle Play / Pause**: Toggle playback on the active GlassGrid You video or stream.
+- **Toggle Floating Mini-Player**: Toggle the always-on-top Floating Mini-Player or Floating Multiview Grid.
+- **Toggle Ghost Mode**: Toggle click-through Ghost Mode on the Floating Mini-Player (hold Option to peek).
+- **Sync All Multiview Streams**: Synchronize all active Multiview tiles to live edge or the primary stream.
+- **Open Streaming Service**: Browse and launch all 18 built-in streaming services (YouTube, YouTube TV, Twitch, Fubo, Sling TV, ESPN / ESPN+, NFL+, MLB.TV, NBA League Pass, Peacock, Paramount+, Prime Video, Disney+, Hulu, HBO Max, Apple TV+, Netflix, Crunchyroll) in a tab or Multiview.
+- **Bookmark Current Timestamp**: Add a timestamp bookmark (with optional note) on the active video.
+- **Get Video Transcript**: Extract and filter on-demand YouTube captions with click-to-seek and copy video transcript actions.

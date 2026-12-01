@@ -42,3 +42,21 @@ npm run typecheck
 npm run build
 npm test
 ```
+
+## Elgato Marketplace Submission Checklist
+
+1. **Release Package (`v1.5.1`)**:
+   - Archive: `GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin` (`376,699` bytes)
+   - R2 URL: `https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin`
+   - SHA-256: `bf2aeac828ec2d9b1c1fde7896a263be6c4ad812e4e817ebe13c1eab1b46f8ad`
+2. **Manifest & Bundle Hygiene (`com.glassgridyou.streamdeck.sdPlugin`)**:
+   - `manifest.json` sets `"Version": "1.5.1.0"`, `"SDKVersion": 2`, `"Software.MinimumVersion": "6.5"`, `"OS": [{ "Platform": "mac", "MinimumVersion": "13" }]`, `"Nodejs.Version": "20"`, and `"CodePath": "bin/plugin.cjs"`.
+   - Zero `"Debug"` keys anywhere in `manifest.json`.
+   - Zero `node_modules/`, `.node`, `.dylib`, `.so`, `.wasm`, or `Mach-O` binaries inside `com.glassgridyou.streamdeck.sdPlugin/`.
+   - All plugin, category, and action icons verified under `imgs/` (`plugin-icon.png` 256×256, `plugin-icon@2x.png` 512×512, `category-icon.svg`, and 23 action SVGs under `imgs/actions/`).
+3. **Security & Verification**:
+   - Zero shell spawning (`child_process` / `exec` / `spawn`) and zero secrets stored in plugin settings or manifests.
+   - Local loopback-only HTTP MCP (`127.0.0.1` / `localhost`, ports `1024–65535`) with `lstatSync` + `O_RDONLY | O_NOFOLLOW` + `0700`/`0600` validation for `~/Library/Application Support/GlassGridYou/`.
+   - Verified `npm run typecheck`, `npm run build` (`248.7kb` single-file `bin/plugin.cjs`), and `npm test` (`14/14` passing).
+4. **Maker Console Upload (`maker.elgato.com`)**:
+   - Upload `GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin` under Maker Console (`com.glassgridyou.streamdeck`), attach store screenshots and `plugin-icon@2x.png`, confirm macOS-only support (`macOS 13+`, Stream Deck `6.5+`), and note local GlassGrid You (`v1.5.1+`) prerequisite.
