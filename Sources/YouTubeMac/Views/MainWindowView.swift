@@ -2100,6 +2100,36 @@ private struct MultiviewCompactControlsPopover: View {
 
             Divider()
 
+            // Watch-Along Background Ducking Mix (Off / 15% / 25% / 40%)
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                let duckOn = controller.settings.multiviewAudioDuckingEnabled
+                let duckPercent = controller.settings.multiviewDuckVolumePercent
+                HStack {
+                    Text("Watch-Along Audio Mix")
+                        .font(AppFont.caption(weight: .semibold))
+                        .foregroundStyle(AppleTheme.textSecondary)
+                    Spacer()
+                    Text(duckOn ? "Duck \(duckPercent)%" : "Muted")
+                        .font(AppFont.micro(weight: .semibold, tabular: true))
+                        .foregroundStyle(duckOn ? AppleTheme.accentText : AppleTheme.textSecondary)
+                }
+
+                HStack(spacing: AppSpacing.xxs) {
+                    compactDuckOptionButton(title: "Off", isSelected: !duckOn) {
+                        controller.setMultiviewAudioDucking(enabled: false)
+                    }
+                    ForEach(MultiviewAudioMixer.duckVolumePresets, id: \.self) { preset in
+                        compactDuckOptionButton(title: "\(preset)%", isSelected: duckOn && duckPercent == preset) {
+                            controller.setMultiviewAudioDucking(enabled: true, volumePercent: preset)
+                        }
+                    }
+                }
+                .padding(AppSpacing.xxs)
+                .background(Color.primary.opacity(0.06), in: Capsule(style: .continuous))
+            }
+
+            Divider()
+
             // Mute All, Reset Mixer & Exit to Single View
             VStack(spacing: AppSpacing.xs) {
                 if controller.hasCustomMultiviewMix {
@@ -2178,5 +2208,26 @@ private struct MultiviewCompactControlsPopover: View {
     private func savePreset() {
         controller.saveCurrentMultiviewAsPreset(name: presetName)
         onDismiss()
+    }
+
+    @ViewBuilder
+    private func compactDuckOptionButton(
+        title: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AppFont.caption(weight: isSelected ? .semibold : .medium, tabular: true))
+                .foregroundStyle(isSelected ? AppleTheme.accentText : Color.primary.opacity(0.84))
+                .frame(maxWidth: .infinity)
+                .minHitTarget(26, shape: Capsule(style: .continuous))
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isSelected ? AppleTheme.accentText.opacity(0.16) : .clear)
+                )
+                .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }

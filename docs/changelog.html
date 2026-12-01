@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.6.0</strong>, Build 12).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.7.0</strong>, Build 13).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-6-0">
+          <a class="release-jump-pill" href="#v1-7-0">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.7.0</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-6-0">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.6.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-5-1">
@@ -158,11 +162,63 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-6-0">
+        <article class="release-card release-card--latest" id="v1-7-0">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.7.0</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 13</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-01">Dec 1, 2026</time>
+              <span>DMG: 11,597,971 bytes</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.6.0...v1.7.0" target="_blank" rel="noopener noreferrer">Diff v1.6.0 &rarr; v1.7.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.6.0 (Build 12):</strong> Adds <strong>Configurable Multiview Audio Ducking (<code>5%&ndash;60%</code>) &amp; Watch-Along Mix presets (<code>15%</code>/<code>25%</code>/<code>40%</code>)</strong>, a portable <strong><code>.glassgrid</code> Zero-Secret Multi-Mac Backup &amp; Sync Bundle</strong> (Merge/Replace), and instant <strong>Quick Channel-Surf (<kbd>&#8984;&#8679;J</kbd>) &amp; Last Stream Flip (<kbd>&#8984;J</kbd>)</strong> across all 18 streaming services—while expanding local MCP to <strong>45 tools</strong>, adding <code>ducking</code> / <code>backup</code> / <code>flip</code> CLI commands, shipping an 18-second highlight clip &amp; Homebrew tap formula, and expanding the automated suite to <strong>186 Swift tests + 14 Stream Deck tests</strong>.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">+Watch-Along Ducking (5%&ndash;60%)</span>
+              <span class="delta-pill">+.glassgrid Sync Bundle</span>
+              <span class="delta-pill">+Channel-Surf &amp; Flip (&#8984;J)</span>
+              <span class="delta-pill">42 &rarr; 45 MCP Tools</span>
+              <span class="delta-pill">176 &rarr; 186 Swift Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--added">Added</span>
+              <ul class="diff-list">
+                <li><strong>Configurable Multiview Audio Ducking (<code>5%&ndash;60%</code>) &amp; Watch-Along Mix (<code>MultiviewAudioMixer</code>):</strong> Tune background stream volume anywhere from <code>5%</code> to <code>60%</code> with instant <strong>15%</strong>, <strong>25%</strong>, and <strong>40%</strong> Watch-Along Mix presets in docked Multiview Options, Floating Grid Options, Settings, CLI, and MCP—keeping active audio at <code>100%</code> and preserving per-tile custom volume overrides.</li>
+                <li><strong><code>.glassgrid</code> Zero-Secret Multi-Mac Backup &amp; Sync Bundle (<code>GlassGridSyncBundleCodec</code>):</strong> Export and import portable <code>.glassgrid</code> JSON bundles containing Multi-Display Workspaces, Multiview presets, timestamped bookmarks, pinned channels &amp; folders, enabled services, and display/playback/Live Pulse preferences via <strong>Settings &rarr; Account &amp; Data</strong> (Merge or Replace) or <code>glassgrid backup</code>.</li>
+                <li><strong>Quick Channel-Surf (<kbd>&#8984;&#8679;J</kbd>) &amp; Last Stream Flip (<kbd>&#8984;J</kbd>) (<code>ChannelSurfHistory</code>):</strong> Bounce immediately between your previous and active streams across all 18 streaming services and Companion tabs with <kbd>&#8984;J</kbd>, or open Quick Channel-Surf (<kbd>&#8984;&#8679;J</kbd>) and <strong>Navigate</strong> menu history across up to 24 canonicalized, deduplicated recent streams (including <code>&#8984;K</code> Command Palette surfacing).</li>
+                <li><strong>3 New Local MCP Tools (<code>42 &rarr; 45</code>) &amp; CLI Subcommands:</strong> Added <code>set_multiview_audio_ducking</code>, <code>export_sync_bundle</code>, and <code>flip_last_stream</code> to the local MCP server alongside <code>glassgrid flip</code>, <code>glassgrid playback flip</code>, <code>glassgrid multiview ducking [off|on|toggle|&lt;5..60&gt;|reset]</code>, and <code>glassgrid backup &lt;export|inspect&gt;</code>, plus <code>multiview-ducking</code> &amp; <code>flip-last-stream</code> URL action support.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>Stream Deck Plugin <code>v1.7.0.0</code>, Raycast Pack &amp; Homebrew Tap:</strong> Updated the bundled Elgato Stream Deck plugin (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.7.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.7.0.streamDeckPlugin</code></a>, <code>376,699</code> bytes, SHA-256 <code>898adb60ded7f44fc0a7432378222445e93a65026f092e5e98ab0bc38fb2a6a0</code>), Raycast Script Pack (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.7.0.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.7.0.zip</code></a>, <code>12,572</code> bytes, SHA-256 <code>0f305d1bf128b3534d82154d6efdcd56d3807ace678e9a4087f3a33104407098</code>), and Homebrew source formula template (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>).</li>
+                <li><strong>18-Second v1.7.0 Visual Highlight Clip &amp; Expanded Test Suite (<code>176 &rarr; 186</code> Swift Tests + <code>14</code> Stream Deck Tests):</strong> Published <a href="https://updates.glassgridyou.com/demo/glassgrid-you-v170-highlights.mp4" target="_blank" rel="noopener noreferrer"><code>glassgrid-you-v170-highlights.mp4</code></a> (<code>5,588,720</code> bytes, <code>1920&times;1080</code> 60fps, 18s, zero voiceover/captions) embedded on <a href="guide.html#v170-highlights">Walkthrough</a>, added <code>V170FeaturesTests</code>, and expanded <code>AgentControlTests</code> to <strong>186 Swift tests</strong> (<code>110</code> XCTest + <code>76</code> Swift Testing across 14 suites) + <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Zero-Secret <code>.glassgrid</code> Sync Bundle &amp; Safe Channel-Surf Filtering:</strong> <code>.glassgrid</code> exports strictly exclude WebKit cookies, Bearer tokens, signed-in service flags, automation/HTTP/hotkey privileges, machine-local window frames, Sleeper/fantasy usernames, and Channel-Surf history; decoding enforces a <code>2 MB</code> pre-decode byte limit, <code>schemaVersion == 1</code>, strict array caps (<code>16</code> workspaces, <code>32</code> presets, <code>250</code> bookmarks, <code>200</code> pins, <code>64</code> folders), <code>AgentSecurity.validateURL</code> + control/bidi stripping on every URL/text field, and <code>O_NOFOLLOW</code> regular-file checks in <code>glassgrid backup</code>; <code>ChannelSurfHistory</code> automatically excludes auth/SSO/non-HTTPS URLs and generic feed paths.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-6-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.6.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 12</span>
+              <span class="release-status release-status--signed">Signed .dmg · Sparkle Build 12</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-12-01">Dec 1, 2026</time>

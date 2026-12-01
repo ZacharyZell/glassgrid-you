@@ -1,9 +1,9 @@
 class GlassgridYou < Formula
   desc "Native macOS Multiview client for YouTube, YouTube TV & 18 streaming services"
   homepage "https://glassgridyou.com"
-  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.6.0.tar.gz"
-  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.6.0.tar.gz | shasum -a 256` after pushing tag v1.6.0
-  sha256 "UPDATE_WITH_GITHUB_V1_6_0_TARBALL_SHA256_AFTER_TAG_PUSH"
+  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz"
+  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz | shasum -a 256` after pushing tag v1.7.0
+  sha256 "UPDATE_WITH_GITHUB_V1_7_0_TARBALL_SHA256_AFTER_TAG_PUSH"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
 
@@ -15,7 +15,7 @@ class GlassgridYou < Formula
     # Build GlassGrid You.app + glassgrid CLI from source using the repo bundler.
     # SKIP_INSTALL=1 outputs to build/GlassGrid You.app instead of writing directly to /Applications.
     ENV["APP_VERSION"] = version.to_s
-    ENV["APP_BUILD"] = "12"
+    ENV["APP_BUILD"] = "13"
     ENV["SKIP_INSTALL"] = "1"
     ENV["CODESIGN_IDENTITY"] = "-"
 

@@ -1,5 +1,9 @@
 # GlassGrid You Changelog
 
+## [v1.7.0 Compatibility] - {PR_MERGE_DATE}
+
+Compatible with GlassGrid You v1.7.0+ (`45` local Streamable HTTP MCP tools, Watch-Along Audio Ducking presets, `.glassgrid` portable sync bundles, and Quick Channel-Surf / Last Stream flip).
+
 ## [Initial Version] - {PR_MERGE_DATE}
 
 Initial release of the GlassGrid You extension for Raycast (compatible with GlassGrid You v1.5.1+).

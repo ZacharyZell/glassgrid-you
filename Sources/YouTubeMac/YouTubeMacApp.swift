@@ -190,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         for url in urls {
-            coordinator.handleIncomingURL(url)
+            routeIncomingURL(url, coordinator: coordinator)
         }
     }
 
@@ -206,6 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let urls = pendingURLs
         pendingURLs.removeAll()
         for url in urls {
+            routeIncomingURL(url, coordinator: coordinator)
+        }
+    }
+
+    private func routeIncomingURL(_ url: URL, coordinator: AppCoordinator) {
+        if url.isFileURL, url.pathExtension.lowercased() == "glassgrid" {
+            coordinator.presentImportSyncBundlePanel(preselectedURL: url)
+        } else {
             coordinator.handleIncomingURL(url)
         }
     }
@@ -391,6 +399,16 @@ struct YouTubeMacApp: App {
             .disabled(targetSnapshot == nil)
         }
 
+        CommandGroup(replacing: .importExport) {
+            Button("Export Sync Bundle (.glassgrid)…") {
+                coordinator.presentExportSyncBundlePanel()
+            }
+
+            Button("Import Sync Bundle (.glassgrid)…") {
+                coordinator.presentImportSyncBundlePanel()
+            }
+        }
+
         CommandGroup(after: .pasteboard) {
             Divider()
 
@@ -418,6 +436,18 @@ struct YouTubeMacApp: App {
                 coordinator.commandTarget?.toggleCommandPalette()
             }
             .keyboardShortcut("k", modifiers: .command)
+            .disabled(targetSnapshot == nil || anyFullscreen)
+
+            Button("Flip to Last Stream") {
+                coordinator.commandTarget?.flipToLastStream()
+            }
+            .keyboardShortcut("j", modifiers: .command)
+            .disabled(targetSnapshot == nil || anyFullscreen)
+
+            Button("Quick Channel-Surf…") {
+                coordinator.commandTarget?.presentQuickChannelSurf()
+            }
+            .keyboardShortcut("j", modifiers: [.command, .shift])
             .disabled(targetSnapshot == nil || anyFullscreen)
 
             Divider()

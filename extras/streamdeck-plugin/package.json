@@ -1,6 +1,6 @@
 {
   "name": "com.glassgridyou.streamdeck",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Official Stream Deck & Stream Deck+ plugin for GlassGrid You (local Streamable HTTP MCP client).",
   "private": true,
   "type": "module",

@@ -155,6 +155,26 @@ public enum AgentURLActionParser {
             }
             return .success(ParsedURLAction(toolName: "set_smart_audio_focus", arguments: args))
 
+        case "multiview-ducking", "multiview_ducking":
+            var args: [String: JSONValue] = [:]
+            if let enabled = parseBool(params["enabled"]) {
+                args["enabled"] = .bool(enabled)
+            }
+            if let rawPercent = params["volume_percent"] ?? params["percent"] ?? params["volume"] {
+                guard let percent = Int(rawPercent),
+                      (MultiviewAudioMixer.minDuckVolumePercent...MultiviewAudioMixer.maxDuckVolumePercent).contains(percent) else {
+                    return .failure(AgentURLActionError("multiview-ducking volume_percent must be an integer between 5 and 60."))
+                }
+                args["volume_percent"] = .int(percent)
+            }
+            if let resetMix = parseBool(params["reset_mix"] ?? params["reset_custom_mix"]) {
+                args["reset_custom_mix"] = .bool(resetMix)
+            }
+            return .success(ParsedURLAction(toolName: "set_multiview_audio_ducking", arguments: args))
+
+        case "flip-last-stream", "flip_last_stream", "last-stream", "last_stream":
+            return .success(ParsedURLAction(toolName: "flip_last_stream", arguments: [:]))
+
         case "mini-player", "mini_player":
             let action = (params["action"] ?? "toggle").lowercased()
             guard ["enter", "exit", "toggle"].contains(action) else {

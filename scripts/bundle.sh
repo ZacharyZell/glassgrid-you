@@ -7,8 +7,8 @@ cd "$ROOT_DIR"
 APP_NAME="GlassGrid You"
 EXECUTABLE_NAME="GlassGridYou"
 BUNDLE_ID="com.glassgridyou.mac"
-APP_VERSION="${APP_VERSION:-1.6.0}"
-APP_BUILD="${APP_BUILD:-12}"
+APP_VERSION="${APP_VERSION:-1.7.0}"
+APP_BUILD="${APP_BUILD:-13}"
 SKIP_INSTALL="${SKIP_INSTALL:-0}"
 ENABLE_HARDENED_RUNTIME="${ENABLE_HARDENED_RUNTIME:-0}"
 CODESIGN_WAS_EXPLICIT=0
@@ -210,6 +210,49 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>NSSupportsSuddenTermination</key>
     <false/>
 $SPARKLE_PLIST_ENTRIES
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>GlassGrid Sync Bundle</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>glassgrid</string>
+            </array>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.glassgridyou.syncbundle</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.glassgridyou.syncbundle</string>
+            <key>UTTypeDescription</key>
+            <string>GlassGrid Sync Bundle</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>glassgrid</string>
+                </array>
+                <key>public.mime-type</key>
+                <array>
+                    <string>application/json</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

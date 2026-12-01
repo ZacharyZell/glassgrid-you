@@ -71,7 +71,7 @@ public struct AgentResourceDefinition: Sendable {
     }
 }
 
-/// Single source of truth for all 42 GlassGrid You MCP tools and 5 read-only resources.
+/// Single source of truth for all 45 GlassGrid You MCP tools and 5 read-only resources.
 public enum AgentToolCatalog {
     public static let resources: [AgentResourceDefinition] = [
         AgentResourceDefinition(
@@ -482,7 +482,8 @@ public enum AgentToolCatalog {
                 "hide_comments": boolProp("Hide video comments."),
                 "hide_home_feed": boolProp("Hide YouTube Home feed."),
                 "clean_box_streaming_players": boolProp("Isolate active video players edge-to-edge across all 18 streaming services (Clean-Box)."),
-                "multiview_audio_ducking": boolProp("Duck background Multiview audio to 15% instead of muting."),
+                "multiview_audio_ducking": boolProp("Duck background Multiview audio instead of muting."),
+                "multiview_duck_volume_percent": intProp("Ducked background Multiview audio percentage (5..60).", min: 5, max: 60),
                 "preferred_quality": enumProp(["auto", "2160p", "1440p", "1080p", "720p"], "Preferred video quality.")
             ]),
             idempotentHint: true
@@ -669,6 +670,36 @@ public enum AgentToolCatalog {
             ]),
             readOnlyHint: true,
             idempotentHint: true
+        ),
+
+        // 43-45: v1.7.0 Multiview Ducking, Backup Sync Bundle & Last Stream Flip
+        AgentToolDefinition(
+            name: "set_multiview_audio_ducking",
+            description: "Enable/disable background Multiview audio ducking, set the ducked volume percentage (5..60%, presets 15/25/40), or reset per-tile custom mix overrides.",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "enabled": boolProp("Enable or disable background Multiview audio ducking (omit to keep current or toggle when volume_percent is omitted)."),
+                "volume_percent": intProp("Ducked background volume percentage (5..60).", min: 5, max: 60),
+                "reset_custom_mix": boolProp("Reset custom per-tile volume overrides back to active/ducked levels."),
+                "window_id": strProp("Optional target window UUID string.")
+            ]),
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "export_sync_bundle",
+            description: "Export a strictly non-secret .glassgrid sync bundle JSON in-band (workspaces, presets, bookmarks, pins, folders, enabled services, and display/playback settings; excludes tokens, cookies, and agent flags).",
+            requiredTier: .readOnly,
+            inputSchema: schema(properties: [:]),
+            readOnlyHint: true,
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "flip_last_stream",
+            description: "Flip immediately back to the previous stream across all 18 services and Companion tabs (⌘J).",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "window_id": strProp("Optional target window UUID string.")
+            ])
         )
     ]
 

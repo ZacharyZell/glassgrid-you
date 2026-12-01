@@ -825,10 +825,19 @@ public struct MultiviewAudioLevel: Equatable, Hashable, Codable, Sendable {
     }
 }
 
-/// Pure mixer rules unifying Active Audio Focus, Background Ducking (15%), and per-tile custom volume overrides.
+/// Pure mixer rules unifying Active Audio Focus, configurable Background Ducking (5%–60%, default 15%), and per-tile custom volume overrides.
 public enum MultiviewAudioMixer {
+    public static let defaultDuckVolumePercent = 15
+    public static let minDuckVolumePercent = 5
+    public static let maxDuckVolumePercent = 60
+    public static let duckVolumePresets: [Int] = [15, 25, 40]
+
     public static func clampVolume(_ percent: Int) -> Int {
         min(max(percent, 0), 100)
+    }
+
+    public static func clampDuckVolume(_ percent: Int) -> Int {
+        min(max(percent, minDuckVolumePercent), maxDuckVolumePercent)
     }
 
     public static func levelForSliderChange(_ percent: Int) -> MultiviewAudioLevel {
@@ -840,6 +849,7 @@ public enum MultiviewAudioMixer {
         for tabID: UUID,
         activeAudioTabID: UUID?,
         duckBackground: Bool,
+        duckVolumePercent: Int = MultiviewAudioMixer.defaultDuckVolumePercent,
         customVolumes: [UUID: Int],
         singleTabMode: Bool = false
     ) -> MultiviewAudioLevel {
@@ -851,7 +861,7 @@ public enum MultiviewAudioMixer {
             return MultiviewAudioLevel(muted: false, volumePercent: 100)
         }
         if duckBackground {
-            return MultiviewAudioLevel(muted: false, volumePercent: 15)
+            return MultiviewAudioLevel(muted: false, volumePercent: clampDuckVolume(duckVolumePercent))
         }
         return MultiviewAudioLevel(muted: true, volumePercent: 100)
     }

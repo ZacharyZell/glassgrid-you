@@ -7,6 +7,7 @@ public enum CommandPaletteSection: String, CaseIterable, Sendable {
     case multiviewPresets
     case workspaces
     case continueWatching
+    case recentStreams
     case channelsAndPins
     case actions
     case suggestions
@@ -19,6 +20,7 @@ public enum CommandPaletteSection: String, CaseIterable, Sendable {
         case .multiviewPresets: return "Multiview Presets"
         case .workspaces: return "Sports Wall Workspaces"
         case .continueWatching: return "Continue Watching"
+        case .recentStreams: return "Recent Streams"
         case .channelsAndPins: return "Channels & Pinned"
         case .actions: return "Actions"
         case .suggestions: return "YouTube Suggestions"
@@ -244,6 +246,15 @@ public enum CommandPaletteAction: String, CaseIterable, Sendable {
     case saveCurrentWorkspace
     case toggleSmartAudioFocus
     case copyWatchPartySyncLink
+    case toggleMultiviewAudioDucking
+    case setMultiviewDucking15
+    case setMultiviewDucking25
+    case setMultiviewDucking40
+    case resetMultiviewMixer
+    case exportSyncBundle
+    case importSyncBundle
+    case flipLastStream
+    case openQuickChannelSurf
 }
 
 /// Action payload executed when a Command Palette row is selected.
@@ -255,6 +266,7 @@ public enum CommandPalettePayload: Equatable, Sendable {
     case openPinnedFolder(UUID)
     case openStreamingService(String)
     case addStreamingServiceToMultiview(String)
+    case openChannelSurf(URL, TabRoutingMode)
     case openCompanionURL(URL)
     case openURL(URL)
     case searchYouTube(String)
@@ -454,6 +466,7 @@ public enum CommandPaletteEngine {
         pinnedFolders: [PinnedFolder] = [],
         watchedChannels: [WatchedChannelStat],
         bookmarks: [VideoBookmark] = [],
+        recentStreams: [ChannelSurfEntry] = [],
         enabledServices: [StreamingService] = [],
         isMultiviewActive: Bool = false,
         canAddMultiviewTile: Bool = false,
@@ -468,6 +481,7 @@ public enum CommandPaletteEngine {
                 presets: presets,
                 workspaces: workspaces,
                 continueWatching: continueWatching,
+                recentStreams: recentStreams,
                 actions: actions
             )
         }
@@ -573,6 +587,16 @@ public enum CommandPaletteEngine {
         }
         .sorted { $0.score > $1.score }
         results.append(contentsOf: rankedContinue.prefix(4).map(\.item))
+
+        // 4b. Recent Streams (Quick Channel-Surf across all 18 services)
+        if !recentStreams.isEmpty {
+            let surfMatches = ChannelSurfHistory.surfItems(
+                query: trimmed,
+                openTabs: openTabs,
+                history: recentStreams
+            )
+            results.append(contentsOf: surfMatches.prefix(4))
+        }
 
         // 5. Pinned Folders, Pinned Items & Most Watched Channels
         let folderNameByID = Dictionary(uniqueKeysWithValues: pinnedFolders.map { ($0.id, $0.name) })
@@ -812,12 +836,21 @@ public enum CommandPaletteEngine {
         presets: [MultiviewPreset],
         workspaces: [WindowWorkspace],
         continueWatching: [ContinueWatchingItem],
+        recentStreams: [ChannelSurfEntry],
         actions: [CommandPaletteActionDescriptor]
     ) -> [CommandPaletteItem] {
         var results: [CommandPaletteItem] = []
 
         for tab in openTabs.prefix(6) {
             results.append(makeTabItem(tab))
+        }
+        if !recentStreams.isEmpty {
+            let surfMatches = ChannelSurfHistory.surfItems(
+                query: "",
+                openTabs: openTabs,
+                history: recentStreams
+            )
+            results.append(contentsOf: surfMatches.prefix(4))
         }
         for preset in presets.prefix(4) {
             results.append(makePresetItem(preset))

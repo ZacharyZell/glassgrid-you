@@ -130,12 +130,12 @@ final class AgentControlTests: XCTestCase {
         let ctx = AgentRequestContext(source: .mcpStdio, clientName: "test")
 
         // Initialize
-        XCTAssertEqual(handler.serverVersion, "1.6.0")
+        XCTAssertEqual(handler.serverVersion, "1.7.0")
         let initReq = Data(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#.utf8)
         if case .reply(let replyData) = await handler.handleMessageData(initReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: replyData) {
             XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["protocolVersion"]?.stringValue, "2025-06-18")
-            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.6.0")
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.7.0")
         } else {
             XCTFail("Expected initialize reply")
         }
@@ -145,14 +145,14 @@ final class AgentControlTests: XCTestCase {
         let notifRes = await handler.handleMessageData(notifReq, context: ctx, executor: executor)
         XCTAssertEqual(notifRes, .noResponse)
 
-        // tools/list returns all 42 tools with annotations
+        // tools/list returns all 45 tools with annotations
         let listReq = Data(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.utf8)
         if case .reply(let listData) = await handler.handleMessageData(listReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: listData),
            let tools = decoded.objectValue?["result"]?.objectValue?["tools"]?.arrayValue {
-            XCTAssertEqual(tools.count, 42)
+            XCTAssertEqual(tools.count, 45)
         } else {
-            XCTFail("Expected 42 tools from tools/list")
+            XCTFail("Expected 45 tools from tools/list")
         }
 
         // resources/list returns all 5 resources
@@ -511,7 +511,7 @@ final class AgentControlTests: XCTestCase {
     }
 
     func testMCPCatalogPreservesSurfaceAndExposesCleanBoxAndGridControls() {
-        XCTAssertEqual(AgentToolCatalog.tools.count, 42)
+        XCTAssertEqual(AgentToolCatalog.tools.count, 45)
         XCTAssertEqual(AgentToolCatalog.resources.count, 5)
 
         let transcriptTool = AgentToolCatalog.tool(named: "get_transcript")
@@ -857,6 +857,116 @@ final class AgentControlTests: XCTestCase {
 
         if case .success = AgentURLActionParser.parse(URL(string: "glassgridyou://action/workspace")!) {
             XCTFail("Expected workspace URL action without id or name to fail")
+        }
+    }
+
+    func testV170ToolCatalogPermissionsAnnotationsAndURLActions() async throws {
+        struct ExpectedV170Tool {
+            let name: String
+            let tier: AgentPermissionLevel
+            let readOnly: Bool
+            let idempotent: Bool
+            let destructive: Bool
+        }
+
+        let expectedV170Tools: [ExpectedV170Tool] = [
+            ExpectedV170Tool(name: "set_multiview_audio_ducking", tier: .playbackAndNavigation, readOnly: false, idempotent: true, destructive: false),
+            ExpectedV170Tool(name: "export_sync_bundle", tier: .readOnly, readOnly: true, idempotent: true, destructive: false),
+            ExpectedV170Tool(name: "flip_last_stream", tier: .playbackAndNavigation, readOnly: false, idempotent: false, destructive: false)
+        ]
+
+        for expected in expectedV170Tools {
+            let tool = try XCTUnwrap(AgentToolCatalog.tool(named: expected.name), "Missing v1.7.0 tool: \(expected.name)")
+            XCTAssertEqual(tool.requiredTier, expected.tier, "Unexpected permission tier for \(expected.name)")
+            XCTAssertEqual(tool.readOnlyHint, expected.readOnly, "Unexpected readOnlyHint for \(expected.name)")
+            XCTAssertEqual(tool.idempotentHint, expected.idempotent, "Unexpected idempotentHint for \(expected.name)")
+            XCTAssertEqual(tool.destructiveHint, expected.destructive, "Unexpected destructiveHint for \(expected.name)")
+
+            let dict = tool.toMCPDictionary().objectValue
+            let annotations = dict?["annotations"]?.objectValue
+            XCTAssertEqual(annotations?["readOnlyHint"]?.boolValue, expected.readOnly)
+            XCTAssertEqual(annotations?["idempotentHint"]?.boolValue, expected.idempotent)
+            XCTAssertEqual(annotations?["destructiveHint"]?.boolValue, expected.destructive)
+        }
+
+        // Permission matrix enforcement via MCPProtocolHandler
+        let handler = MCPProtocolHandler()
+        let readOnlyExecutor = MockAgentExecutor(enabled: true, tier: .readOnly)
+        let playbackExecutor = MockAgentExecutor(enabled: true, tier: .playbackAndNavigation)
+        let ctx = AgentRequestContext(source: .mcpHTTP, clientName: "streamdeck")
+
+        let exportReq = Data(#"{"jsonrpc":"2.0","id":40,"method":"tools/call","params":{"name":"export_sync_bundle","arguments":{}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(exportReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected export_sync_bundle to succeed in readOnly")
+        }
+
+        let duckingReq = Data(#"{"jsonrpc":"2.0","id":41,"method":"tools/call","params":{"name":"set_multiview_audio_ducking","arguments":{"enabled":true,"volume_percent":25}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(duckingReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected set_multiview_audio_ducking to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(duckingReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected set_multiview_audio_ducking to succeed in playbackAndNavigation")
+        }
+
+        let flipReq = Data(#"{"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"flip_last_stream","arguments":{}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(flipReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected flip_last_stream to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(flipReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected flip_last_stream to succeed in playbackAndNavigation")
+        }
+
+        // AgentURLActionParser v1.7.0 verbs: multiview-ducking & flip-last-stream
+        if case .success(let duckParsed) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/multiview-ducking?enabled=true&percent=25&reset_mix=false")!
+        ) {
+            XCTAssertEqual(duckParsed.toolName, "set_multiview_audio_ducking")
+            XCTAssertEqual(duckParsed.arguments["enabled"]?.boolValue, true)
+            XCTAssertEqual(duckParsed.arguments["volume_percent"]?.intValue, 25)
+            XCTAssertEqual(duckParsed.arguments["reset_custom_mix"]?.boolValue, false)
+        } else {
+            XCTFail("Expected multiview-ducking URL action to parse")
+        }
+
+        if case .success = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/multiview-ducking?percent=90")!
+        ) {
+            XCTFail("Expected multiview-ducking?percent=90 out-of-range value to be rejected")
+        }
+
+        if case .success(let flipParsed) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/flip-last-stream")!
+        ) {
+            XCTAssertEqual(flipParsed.toolName, "flip_last_stream")
+            XCTAssertEqual(flipParsed.arguments, [:])
+        } else {
+            XCTFail("Expected flip-last-stream URL action to parse")
+        }
+
+        if case .success(let lastStreamAlias) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/last-stream")!
+        ) {
+            XCTAssertEqual(lastStreamAlias.toolName, "flip_last_stream")
+            XCTAssertEqual(lastStreamAlias.arguments, [:])
+        } else {
+            XCTFail("Expected last-stream URL action alias to parse")
         }
     }
 }

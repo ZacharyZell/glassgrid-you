@@ -402,6 +402,8 @@ struct MultiviewControlBar: View {
 
                     addStreamMenu
 
+                    audioDuckMixMenu
+
                     Button {
                         controller.muteAllMultiviewTiles()
                     } label: {
@@ -684,6 +686,90 @@ struct MultiviewControlBar: View {
                 onDismiss: { isAddScreenPopoverPresented = false }
             )
             .environment(\.font, AppFont.body)
+        }
+    }
+
+    @ViewBuilder
+    private var audioDuckMixMenu: some View {
+        let duckOn = controller.settings.multiviewAudioDuckingEnabled
+        let duckPercent = controller.settings.multiviewDuckVolumePercent
+        Menu {
+            Button {
+                controller.setMultiviewAudioDucking(enabled: false)
+            } label: {
+                if !duckOn {
+                    Label("Off (Mute Background)", systemImage: "checkmark")
+                } else {
+                    Text("Off (Mute Background)")
+                }
+            }
+
+            Divider()
+
+            duckPresetButton(percent: 15, title: "15% · Subtle Background", duckOn: duckOn, currentPercent: duckPercent)
+            duckPresetButton(percent: 25, title: "25% · Watch-Along", duckOn: duckOn, currentPercent: duckPercent)
+            duckPresetButton(percent: 40, title: "40% · Dual Commentary", duckOn: duckOn, currentPercent: duckPercent)
+
+            Divider()
+
+            Button("Reset Custom Mix") {
+                controller.resetMultiviewMixer(showFeedback: true)
+            }
+            .disabled(!controller.hasCustomMultiviewMix)
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text(duckOn ? "Duck \(duckPercent)%" : "Mix")
+                        .font(AppFont.caption(weight: duckOn ? .semibold : .medium, tabular: true))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text(duckOn ? "\(duckPercent)%" : "Mix")
+                        .font(AppFont.caption(weight: duckOn ? .semibold : .medium, tabular: true))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                    .font(AppIconFont.sm(weight: .semibold))
+                    .fixedSize()
+                    .padding(.horizontal, AppSpacing.md)
+            }
+            .foregroundStyle(duckOn ? AppleTheme.accentText : Color.primary.opacity(0.86))
+            .frame(height: 28)
+            .appleGlass(
+                in: Capsule(style: .continuous),
+                tint: duckOn ? AppleTheme.accentText.opacity(0.16) : nil,
+                interactive: true
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(
+            duckOn
+                ? "Watch-Along Audio Mix: Background streams ducked to \(duckPercent)%"
+                : "Watch-Along Audio Mix: Background streams muted"
+        )
+    }
+
+    @ViewBuilder
+    private func duckPresetButton(percent: Int, title: String, duckOn: Bool, currentPercent: Int) -> some View {
+        Button {
+            controller.setMultiviewAudioDucking(enabled: true, volumePercent: percent)
+        } label: {
+            if duckOn && currentPercent == percent {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
         }
     }
 }
@@ -1160,7 +1246,9 @@ struct MultiviewOverlayView: View {
             if isAudio {
                 return "Focused Audio"
             }
-            return controller.settings.multiviewAudioDuckingEnabled ? "Ducked Background" : "Background"
+            return controller.settings.multiviewAudioDuckingEnabled
+                ? "Ducked Background (\(controller.settings.multiviewDuckVolumePercent)%)"
+                : "Background"
         }()
 
         VStack(alignment: .leading, spacing: AppSpacing.md) {

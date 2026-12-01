@@ -6,6 +6,28 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.7.0</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-7-0</sparkle:releaseNotesLink>
+      <pubDate>Tue, 01 Dec 2026 16:34:18 +0000</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.7.0</h2>
+        <ul>
+          <li><strong>Configurable Multiview Audio Ducking (5%&ndash;60%) &amp; Watch-Along Mix:</strong> Tune background stream volume anywhere from <code>5%</code> to <code>60%</code> with instant <strong>15%</strong>, <strong>25%</strong>, and <strong>40%</strong> Watch-Along Mix presets across Multiview Options, Floating Grid Options, Settings, CLI, and MCP—preserving per-tile custom mix overrides.</li>
+          <li><strong><code>.glassgrid</code> Zero-Secret Multi-Mac Backup &amp; Sync Bundle:</strong> Export and import workspaces, Multiview presets, bookmarks, pinned channels/folders, enabled services, and display/playback preferences in <strong>Settings &rarr; Account &amp; Data</strong> or <code>glassgrid backup</code> (Merge or Replace) with zero cookies, tokens, or credentials included.</li>
+          <li><strong>Quick Channel-Surf (<code>&#8984;&#8679;J</code>) &amp; Last Stream Flip (<code>&#8984;J</code>):</strong> Bounce immediately between your previous and current streams across all 18 streaming services and Companion tabs, or browse up to 24 deduplicated recent streams from the <strong>Navigate</strong> menu or <code>&#8984;K</code>.</li>
+          <li><strong>45 Local MCP Tools, CLI Subcommands &amp; Stream Deck <code>v1.7.0.0</code>:</strong> Adds <code>set_multiview_audio_ducking</code>, <code>export_sync_bundle</code>, and <code>flip_last_stream</code> (42 &rarr; 45 tools), CLI <code>glassgrid flip</code>, <code>glassgrid multiview ducking</code>, and <code>glassgrid backup</code>, Homebrew tap support, and 186 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.7.0.dmg"
+        sparkle:edSignature="rJGvzyBBwp1FEpGZA0GtFURP/BifdBAC84zCzJVO1PlRd2KoRNxnGTfFCX+yrkWQGBSo84OQI8tlSri4hkpkDg=="
+        length="11597971"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.6.0</title>
       <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-6-0</sparkle:releaseNotesLink>
       <pubDate>Tue, 01 Dec 2026 15:12:05 +0000</pubDate>

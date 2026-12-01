@@ -76,6 +76,7 @@ public final class AppController {
     public var findMatchFound: Bool?
 
     public var isCommandPalettePresented: Bool = false
+    public var isChannelSurfPaletteMode: Bool = false
     public var commandPaletteQuery: String = ""
     public var commandPaletteSuggestions: [String] = []
     public var commandPaletteFocusTrigger: Int = 0
@@ -996,11 +997,23 @@ public final class AppController {
                         selectedTabID = id
                         syncOmniboxToSelectedTab()
                     }
+                    recordChannelVisit(
+                        url: targetTab.pendingLazyURL ?? targetTab.url,
+                        title: effectiveTitle(for: targetTab),
+                        channel: targetTab.mediaStatus.channel,
+                        routingMode: targetTab.routingMode
+                    )
                 } else {
                     focusMultiviewAudio(tabID: id, showFeedback: false)
                 }
             } else {
                 exitMultiview(focusTabID: id, showFeedback: false)
+                recordChannelVisit(
+                    url: targetTab.pendingLazyURL ?? targetTab.url,
+                    title: effectiveTitle(for: targetTab),
+                    channel: targetTab.mediaStatus.channel,
+                    routingMode: targetTab.routingMode
+                )
             }
             scheduleSessionSave()
             return
@@ -1023,6 +1036,12 @@ public final class AppController {
 
         selectedTabID = id
         syncOmniboxToSelectedTab()
+        recordChannelVisit(
+            url: targetTab.pendingLazyURL ?? targetTab.url,
+            title: effectiveTitle(for: targetTab),
+            channel: targetTab.mediaStatus.channel,
+            routingMode: targetTab.routingMode
+        )
         if isFindBarPresented {
             findMatchFound = nil
             if !findQuery.isEmpty {
@@ -2791,6 +2810,14 @@ public final class AppController {
         if let tab = tabs.first(where: { $0.id == tabID }) {
             refreshDeArrowTitleIfNeeded(for: tab, url: url)
             refreshRYDStatsIfNeeded(for: tab, url: url)
+            if tabID == selectedTabID || (isMultiviewActive && tabID == multiviewAudioTabID) {
+                recordChannelVisit(
+                    url: url,
+                    title: effectiveTitle(for: tab),
+                    channel: tab.mediaStatus.channel,
+                    routingMode: tab.routingMode
+                )
+            }
         }
         attemptPendingWatchPartySeekIfReady(for: tabID)
         scheduleSignInCompletionCheck(for: tabID, url: url, requireAuthFlowForNonPrime: false)
@@ -2941,9 +2968,30 @@ public final class AppController {
             for: tabID,
             activeAudioTabID: multiviewAudioTabID ?? multiviewTabIDs.first,
             duckBackground: settings.multiviewAudioDuckingEnabled,
+            duckVolumePercent: settings.multiviewDuckVolumePercent,
             customVolumes: multiviewCustomVolumes,
             singleTabMode: false
         )
+    }
+
+    @discardableResult
+    public func setMultiviewAudioDucking(
+        enabled: Bool,
+        volumePercent: Int? = nil,
+        showFeedback: Bool = true
+    ) -> Bool {
+        if let volumePercent {
+            settings.multiviewDuckVolumePercent = MultiviewAudioMixer.clampDuckVolume(volumePercent)
+        }
+        settings.multiviewAudioDuckingEnabled = enabled
+        if showFeedback {
+            let pct = settings.multiviewDuckVolumePercent
+            showHUD(
+                icon: enabled ? "speaker.wave.2.circle.fill" : "speaker.slash",
+                message: enabled ? "Background Ducking \(pct)%" : "Background Ducking Off"
+            )
+        }
+        return settings.multiviewAudioDuckingEnabled
     }
 
     public func setMultiviewTileVolume(tabID: UUID, volumePercent: Int) {
@@ -3018,6 +3066,14 @@ public final class AppController {
         selectedTabID = tabID
         syncOmniboxToSelectedTab()
         applyMultiviewAudioFocus(unmuteAudioTab: true)
+        if let tab = tabs.first(where: { $0.id == tabID }) {
+            recordChannelVisit(
+                url: tab.pendingLazyURL ?? tab.url,
+                title: effectiveTitle(for: tab),
+                channel: tab.mediaStatus.channel,
+                routingMode: tab.routingMode
+            )
+        }
         if showFeedback, let slot = multiviewSlotNumber(for: tabID) {
             let title = tabs.first(where: { $0.id == tabID })?.displayTitle ?? "Stream \(slot)"
             showHUD(icon: "speaker.wave.2.fill", message: "Audio \(slot) · \(title)")
@@ -3137,11 +3193,17 @@ public final class AppController {
     }
 
     private func applyMultiviewAudioFocus(unmuteAudioTab: Bool) {
-        guard isMultiviewActive else { return }
+        guard isMultiviewActive,
+              !isMultiviewMutedAll,
+              !hasLiveFullscreenTab,
+              !floatingMiniPlayer.hasLiveFullscreenTab else {
+            return
+        }
         lastMultiviewAudioSwitchAt = Date()
         let activeAudioID = multiviewAudioTabID ?? multiviewTabIDs.first
         multiviewAudioTabID = activeAudioID
         let duckBackground = settings.multiviewAudioDuckingEnabled
+        let duckVolumePercent = settings.multiviewDuckVolumePercent
         for tab in multiviewTabs {
             if tab.id == activeAudioID && !unmuteAudioTab && multiviewCustomVolumes[tab.id] == nil {
                 continue
@@ -3152,6 +3214,7 @@ public final class AppController {
                 for: tab.id,
                 activeAudioTabID: activeAudioID,
                 duckBackground: duckBackground,
+                duckVolumePercent: duckVolumePercent,
                 customVolumes: multiviewCustomVolumes,
                 singleTabMode: false
             )
@@ -4509,6 +4572,21 @@ public final class AppController {
         }
         suggestDebounceTask?.cancel()
         suggestDebounceTask = nil
+        isChannelSurfPaletteMode = false
+        commandPaletteQuery = ""
+        commandPaletteSuggestions = []
+        isCommandPalettePresented = true
+        commandPaletteFocusTrigger &+= 1
+    }
+
+    public func presentQuickChannelSurf() {
+        guard !hasLiveFullscreenTab else { return }
+        if isFindBarPresented {
+            dismissFindBar()
+        }
+        suggestDebounceTask?.cancel()
+        suggestDebounceTask = nil
+        isChannelSurfPaletteMode = true
         commandPaletteQuery = ""
         commandPaletteSuggestions = []
         isCommandPalettePresented = true
@@ -4519,6 +4597,7 @@ public final class AppController {
         suggestDebounceTask?.cancel()
         suggestDebounceTask = nil
         isCommandPalettePresented = false
+        isChannelSurfPaletteMode = false
         commandPaletteQuery = ""
         commandPaletteSuggestions = []
         if refocusWebView {
@@ -4526,10 +4605,113 @@ public final class AppController {
         }
     }
 
+    public func recordChannelVisit(
+        url: URL,
+        title: String,
+        channel: String = "",
+        routingMode: TabRoutingMode? = nil
+    ) {
+        guard ChannelSurfHistory.isRecordableURL(url) else { return }
+        let updated = ChannelSurfHistory.record(
+            url: url,
+            title: title,
+            channel: channel,
+            routingMode: routingMode,
+            into: settings.channelSurfHistory
+        )
+        if updated != settings.channelSurfHistory {
+            settings.channelSurfHistory = updated
+        }
+    }
+
+    @discardableResult
+    public func flipToLastStream() -> ChannelSurfEntry? {
+        guard !hasLiveFullscreenTab, !floatingMiniPlayer.hasLiveFullscreenTab else {
+            return nil
+        }
+
+        let currentTab = (isMultiviewActive ? (multiviewAudioTab ?? selectedTab) : selectedTab) ?? activeMediaTab
+        let currentURL = currentTab.map { $0.pendingLazyURL ?? $0.url }
+        if let currentTab, let currentURL {
+            recordChannelVisit(
+                url: currentURL,
+                title: effectiveTitle(for: currentTab),
+                channel: currentTab.mediaStatus.channel,
+                routingMode: currentTab.routingMode
+            )
+        }
+
+        guard let target = ChannelSurfHistory.lastFlipTarget(
+            currentURL: currentURL,
+            in: settings.channelSurfHistory
+        ),
+        let targetURL = target.url else {
+            showHUD(icon: "arrow.left.arrow.right", message: "No Previous Stream")
+            return nil
+        }
+
+        openChannelSurfTarget(url: targetURL, routingMode: target.routingMode, title: target.title)
+        focusMainWindow()
+        showHUD(icon: "arrow.left.arrow.right", message: "Flipped · \(target.title)")
+        return target
+    }
+
+    private func openChannelSurfTarget(url: URL, routingMode: TabRoutingMode, title: String? = nil) {
+        guard !hasLiveFullscreenTab, !floatingMiniPlayer.hasLiveFullscreenTab else { return }
+
+        let targetKey = ChannelSurfHistory.canonicalKey(for: url)
+        if let matchingTab = tabs.first(where: { tab in
+            let tabURL = tab.pendingLazyURL ?? tab.url
+            return ChannelSurfHistory.canonicalKey(for: tabURL) == targetKey && tab.routingMode == routingMode
+        }) ?? tabs.first(where: { tab in
+            let tabURL = tab.pendingLazyURL ?? tab.url
+            return ChannelSurfHistory.canonicalKey(for: tabURL) == targetKey
+        }) {
+            if isMultiviewActive && multiviewTabIDs.contains(matchingTab.id) {
+                focusMultiviewAudio(tabID: matchingTab.id, showFeedback: false)
+            } else {
+                selectTab(id: matchingTab.id)
+            }
+            recordChannelVisit(
+                url: url,
+                title: title ?? effectiveTitle(for: matchingTab),
+                channel: matchingTab.mediaStatus.channel,
+                routingMode: matchingTab.routingMode
+            )
+            return
+        }
+
+        if isMultiviewActive {
+            if let activeTile = multiviewAudioTab ?? selectedTab,
+               multiviewTabIDs.contains(activeTile.id),
+               activeTile.routingMode == routingMode,
+               !isFloatingMultiviewGrid {
+                activeTile.load(url)
+                syncOmniboxToSelectedTab()
+            } else {
+                createTab(url: url, select: true, routingMode: routingMode)
+            }
+        } else if let tab = selectedTab,
+                  tab.routingMode == routingMode,
+                  !isTabPoppedOut(tab.id) {
+            if routingMode == .youtube {
+                navigateSelectedTab(to: url)
+            } else {
+                tab.load(url)
+                syncOmniboxToSelectedTab()
+            }
+        } else {
+            createTab(url: url, select: true, routingMode: routingMode)
+        }
+
+        recordChannelVisit(url: url, title: title ?? "", channel: "", routingMode: routingMode)
+    }
+
     public func scheduleCommandPaletteSuggestions() {
         suggestDebounceTask?.cancel()
         let query = commandPaletteQuery
         guard isCommandPalettePresented,
+              !isChannelSurfPaletteMode,
               settings.searchAutocompleteEnabled,
               CommandPaletteEngine.shouldFetchSuggestions(for: query) else {
             if !commandPaletteSuggestions.isEmpty {
@@ -4567,6 +4749,17 @@ public final class AppController {
                 isActiveAudio: isAudio,
                 isPlaying: tab.mediaStatus.isPlaying,
                 isSelected: tab.id == selectedTabID
+            )
+        }
+
+        if isChannelSurfPaletteMode {
+            let currentTab = (isMultiviewActive ? (multiviewAudioTab ?? selectedTab) : selectedTab) ?? activeMediaTab
+            let currentURL = currentTab.map { $0.pendingLazyURL ?? $0.url }
+            return ChannelSurfHistory.surfItems(
+                query: commandPaletteQuery,
+                currentURL: currentURL,
+                openTabs: tabSnapshots,
+                history: settings.channelSurfHistory
             )
         }
 
@@ -4986,6 +5179,75 @@ public final class AppController {
                 )
             )
         }
+        actions.append(contentsOf: [
+            CommandPaletteActionDescriptor(
+                action: .flipLastStream,
+                title: "Flip to Last Stream",
+                keywords: "last stream flip previous channel surf back",
+                systemImage: "arrow.left.arrow.right",
+                shortcutHint: "⌘J",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .openQuickChannelSurf,
+                title: "Quick Channel-Surf…",
+                keywords: "channel surf recent streams history switch",
+                systemImage: "bolt.horizontal.circle",
+                shortcutHint: "⌘⇧J",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .toggleMultiviewAudioDucking,
+                title: settings.multiviewAudioDuckingEnabled
+                    ? "Disable Multiview Background Ducking"
+                    : "Enable Multiview Background Ducking (\(settings.multiviewDuckVolumePercent)%)",
+                keywords: "multiview duck audio background mix watch along",
+                systemImage: settings.multiviewAudioDuckingEnabled ? "speaker.wave.2.circle.fill" : "speaker.wave.2",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .setMultiviewDucking15,
+                title: "Multiview Ducking: 15% (Subtle Background)",
+                keywords: "multiview duck volume 15 subtle background",
+                systemImage: "speaker.wave.1",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .setMultiviewDucking25,
+                title: "Multiview Ducking: 25% (Watch-Along Mix)",
+                keywords: "multiview duck volume 25 watch along mix",
+                systemImage: "speaker.wave.2",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .setMultiviewDucking40,
+                title: "Multiview Ducking: 40% (Dual Commentary)",
+                keywords: "multiview duck volume 40 dual commentary",
+                systemImage: "speaker.wave.3",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .resetMultiviewMixer,
+                title: "Reset Multiview Custom Audio Mix",
+                keywords: "multiview mixer reset custom volume",
+                systemImage: "slider.horizontal.3",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .exportSyncBundle,
+                title: "Export Sync Bundle (.glassgrid)…",
+                keywords: "backup export sync bundle glassgrid multi mac",
+                systemImage: "square.and.arrow.up",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .importSyncBundle,
+                title: "Import Sync Bundle (.glassgrid)…",
+                keywords: "restore import sync bundle glassgrid multi mac",
+                systemImage: "square.and.arrow.down",
+                isFeaturedWhenEmpty: false
+            )
+        ])
 
         return CommandPaletteEngine.rank(
             query: commandPaletteQuery,
@@ -4998,6 +5260,7 @@ public final class AppController {
             pinnedFolders: settings.pinnedFolders,
             watchedChannels: settings.watchedChannels,
             bookmarks: settings.videoBookmarks,
+            recentStreams: settings.channelSurfHistory,
             enabledServices: settings.enabledStreamingServices,
             isMultiviewActive: isMultiviewActive,
             canAddMultiviewTile: canAddMultiviewTile,
@@ -5056,6 +5319,10 @@ public final class AppController {
             } else {
                 createTab(url: url, select: true, routingMode: .companion)
             }
+            focusActiveWebView()
+
+        case .openChannelSurf(let url, let routingMode):
+            openChannelSurfTarget(url: url, routingMode: routingMode, title: item.title)
             focusActiveWebView()
 
         case .openURL(let url):
@@ -5190,6 +5457,27 @@ public final class AppController {
                 _ = coordinator?.toggleSmartAudioFocus()
             case .copyWatchPartySyncLink:
                 _ = copyWatchPartySyncLink()
+            case .toggleMultiviewAudioDucking:
+                setMultiviewAudioDucking(enabled: !settings.multiviewAudioDuckingEnabled, showFeedback: true)
+            case .setMultiviewDucking15:
+                setMultiviewAudioDucking(enabled: true, volumePercent: 15, showFeedback: true)
+            case .setMultiviewDucking25:
+                setMultiviewAudioDucking(enabled: true, volumePercent: 25, showFeedback: true)
+            case .setMultiviewDucking40:
+                setMultiviewAudioDucking(enabled: true, volumePercent: 40, showFeedback: true)
+            case .resetMultiviewMixer:
+                resetMultiviewMixer(showFeedback: true)
+            case .exportSyncBundle:
+                coordinator?.presentExportSyncBundlePanel()
+                return
+            case .importSyncBundle:
+                coordinator?.presentImportSyncBundlePanel()
+                return
+            case .flipLastStream:
+                _ = flipToLastStream()
+            case .openQuickChannelSurf:
+                presentQuickChannelSurf()
+                return
             }
             focusActiveWebView()
         }
@@ -6888,13 +7176,26 @@ public final class AppController {
 
         if isMultiviewActive {
             if multiviewTabIDs.contains(startedTabID) {
-                // Allow all Multiview tiles to play video simultaneously, applying custom mix, ducking (15%), or hard mute.
-                if (startedTabID != multiviewAudioTabID || multiviewCustomVolumes[startedTabID] != nil),
-                   let tile = tabs.first(where: { $0.id == startedTabID }) {
-                    multiviewVolumeDispatchTasks[startedTabID]?.cancel()
-                    multiviewVolumeDispatchTasks.removeValue(forKey: startedTabID)
-                    let level = effectiveMultiviewVolume(for: startedTabID)
-                    tile.setAudioLevel(muted: level.muted, volumePercent: level.volumePercent)
+                // Allow all Multiview tiles to play video simultaneously, applying mute-all, custom mix, ducking, or hard mute.
+                if let tile = tabs.first(where: { $0.id == startedTabID }) {
+                    if isMultiviewMutedAll {
+                        multiviewVolumeDispatchTasks[startedTabID]?.cancel()
+                        multiviewVolumeDispatchTasks.removeValue(forKey: startedTabID)
+                        tile.setAudioLevel(muted: true, volumePercent: 100)
+                    } else if startedTabID != multiviewAudioTabID || multiviewCustomVolumes[startedTabID] != nil {
+                        multiviewVolumeDispatchTasks[startedTabID]?.cancel()
+                        multiviewVolumeDispatchTasks.removeValue(forKey: startedTabID)
+                        let level = effectiveMultiviewVolume(for: startedTabID)
+                        tile.setAudioLevel(muted: level.muted, volumePercent: level.volumePercent)
+                    }
+                    if startedTabID == multiviewAudioTabID || startedTabID == selectedTabID {
+                        recordChannelVisit(
+                            url: tile.pendingLazyURL ?? tile.url,
+                            title: effectiveTitle(for: tile),
+                            channel: tile.mediaStatus.channel,
+                            routingMode: tile.routingMode
+                        )
+                    }
                 }
                 for other in tabs where !multiviewTabIDs.contains(other.id) && other.mediaStatus.isPlaying {
                     other.pauseMedia()
@@ -6915,6 +7216,15 @@ public final class AppController {
                 backgroundTab.pauseMedia()
             }
             return
+        }
+
+        if startedTabID == selectedTabID, let activeTab = tabs.first(where: { $0.id == startedTabID }) {
+            recordChannelVisit(
+                url: activeTab.pendingLazyURL ?? activeTab.url,
+                title: effectiveTitle(for: activeTab),
+                channel: activeTab.mediaStatus.channel,
+                routingMode: activeTab.routingMode
+            )
         }
 
         // Single-View Auto-Pause & single-audio enforcement: never pause during Multiview.
@@ -6957,6 +7267,14 @@ public final class AppController {
             refreshDeArrowTitleIfNeeded(for: tab, url: newURL)
             if tab.authFlowServiceID != nil && !StreamingServiceCatalog.isTransientAuthURL(newURL) {
                 scheduleSignInCompletionCheck(for: tabID, url: newURL, requireAuthFlowForNonPrime: true)
+            }
+            if tabID == selectedTabID || (isMultiviewActive && tabID == multiviewAudioTabID) {
+                recordChannelVisit(
+                    url: newURL,
+                    title: effectiveTitle(for: tab),
+                    channel: tab.mediaStatus.channel,
+                    routingMode: tab.routingMode
+                )
             }
         }
         if isFloatingMultiviewGrid && multiviewTabIDs.contains(tabID) {

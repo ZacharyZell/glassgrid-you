@@ -365,9 +365,48 @@ struct SettingsView: View {
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
-                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
-                    Toggle("Duck background Multiview audio to 15% (instead of mute)", isOn: $settings.multiviewAudioDuckingEnabled)
-                    Text("Opt-in: keeps non-focused Multiview streams softly audible at 15% volume and restores 100% on focus or exit.")
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    Toggle("Duck background Multiview audio (Watch-Along Mix)", isOn: $settings.multiviewAudioDuckingEnabled)
+
+                    HStack(spacing: AppSpacing.md) {
+                        Text("Background level")
+                            .font(AppFont.callout)
+                            .foregroundStyle(settings.multiviewAudioDuckingEnabled ? .primary : AppleTheme.textSecondary)
+
+                        Slider(
+                            value: Binding(
+                                get: { Double(settings.multiviewDuckVolumePercent) },
+                                set: { newValue in
+                                    settings.multiviewDuckVolumePercent = MultiviewAudioMixer.clampDuckVolume(Int(newValue.rounded()))
+                                }
+                            ),
+                            in: Double(MultiviewAudioMixer.minDuckVolumePercent)...Double(MultiviewAudioMixer.maxDuckVolumePercent),
+                            step: 5
+                        )
+                        .controlSize(.small)
+                        .tint(AppleTheme.accentFill)
+
+                        Text("\(settings.multiviewDuckVolumePercent)%")
+                            .font(AppFont.callout(weight: .semibold, tabular: true))
+                            .foregroundStyle(settings.multiviewAudioDuckingEnabled ? .primary : AppleTheme.textSecondary)
+                            .frame(width: 38, alignment: .trailing)
+
+                        HStack(spacing: AppSpacing.xs) {
+                            ForEach(MultiviewAudioMixer.duckVolumePresets, id: \.self) { preset in
+                                let isSelected = settings.multiviewDuckVolumePercent == preset
+                                Button("\(preset)%") {
+                                    settings.multiviewDuckVolumePercent = preset
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(isSelected && settings.multiviewAudioDuckingEnabled ? AppleTheme.accent : nil)
+                            }
+                        }
+                    }
+                    .disabled(!settings.multiviewAudioDuckingEnabled)
+                    .opacity(settings.multiviewAudioDuckingEnabled ? 1.0 : 0.55)
+
+                    Text("Opt-in: keeps non-focused Multiview streams softly audible at \(settings.multiviewDuckVolumePercent)% and restores 100% on focus or exit.")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
@@ -559,6 +598,28 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Backup & Multi-Mac Sync (.glassgrid)") {
+                HStack(alignment: .center, spacing: AppSpacing.md) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                        Text("Portable Multi-Mac Backup")
+                            .font(AppFont.body)
+                        Text("Exports Sports Walls, Multiview presets, bookmarks, pinned folders & channels, enabled services, and playback settings.")
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppleTheme.textSecondary)
+                        Text("Zero cookies, zero MCP tokens, and zero sign-in credentials are ever exported.")
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppleTheme.textSecondary)
+                    }
+                    Spacer()
+                    Button("Export Backup…") {
+                        coordinator.presentExportSyncBundlePanel()
+                    }
+                    Button("Import Backup…") {
+                        coordinator.presentImportSyncBundlePanel()
+                    }
+                }
+            }
+
             Section("Storage") {
                 HStack {
                     VStack(alignment: .leading, spacing: AppSpacing.xxs) {
@@ -730,6 +791,8 @@ struct SettingsView: View {
 
             Section("In-App Shortcuts") {
                 shortcutRow("Command Palette & Search", "⌘K")
+                shortcutRow("Flip to Last Stream", "⌘J")
+                shortcutRow("Quick Channel-Surf", "⌘⇧J")
                 shortcutRow("Always on Top", "⌘⌥P")
                 shortcutRow("Mini-Player / Float Grid", "⌘⇧M")
                 shortcutRow("Mini-Player Ghost Mode", "⌘⌥O")

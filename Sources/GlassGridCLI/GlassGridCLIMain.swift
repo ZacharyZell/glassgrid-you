@@ -49,6 +49,15 @@ enum GlassGridCLIMain {
         }
 
         let client = AgentUnixSocketClient(noLaunch: noLaunch)
+        if command == "backup" {
+            let exitCode = runBackupCommand(
+                args: Array(positional.dropFirst()),
+                jsonOutput: jsonOutput,
+                client: client
+            )
+            exit(exitCode)
+        }
+
         let exitCode = runCLIAction(
             command: command,
             args: Array(positional.dropFirst()),
@@ -193,6 +202,20 @@ enum GlassGridCLIMain {
             mapped = .success(("playback_control", ["action": .string("mute")]))
         case "unmute":
             mapped = .success(("playback_control", ["action": .string("unmute")]))
+        case "flip":
+            mapped = .success(("flip_last_stream", [:]))
+        case "playback":
+            let sub = (args.first ?? "toggle").lowercased()
+            switch sub {
+            case "play", "pause", "mute", "unmute":
+                mapped = .success(("playback_control", ["action": .string(sub)]))
+            case "toggle":
+                mapped = .success(("playback_control", ["action": .string("toggle_play_pause")]))
+            case "flip":
+                mapped = .success(("flip_last_stream", [:]))
+            default:
+                mapped = .failure(CLIUsageError("Usage: glassgrid playback <play|pause|toggle|mute|unmute|flip>"))
+            }
         case "seek":
             if let first = args.first {
                 if (first.hasPrefix("+") || first.hasPrefix("-")), let delta = Double(first), delta.isFinite {
@@ -275,6 +298,25 @@ enum GlassGridCLIMain {
                 }
             case "watch-party", "watch_party", "watchparty":
                 mapped = .success(("share_multiview_watch_party", [:]))
+            case "ducking", "duck", "mix":
+                let flag = args.dropFirst().first?.lowercased()
+                switch flag {
+                case nil, "toggle":
+                    mapped = .success(("set_multiview_audio_ducking", [:]))
+                case "on", "true":
+                    mapped = .success(("set_multiview_audio_ducking", ["enabled": .bool(true)]))
+                case "off", "false":
+                    mapped = .success(("set_multiview_audio_ducking", ["enabled": .bool(false)]))
+                case "reset":
+                    mapped = .success(("set_multiview_audio_ducking", ["reset_custom_mix": .bool(true)]))
+                default:
+                    if let percent = Int(flag ?? ""),
+                       (MultiviewAudioMixer.minDuckVolumePercent...MultiviewAudioMixer.maxDuckVolumePercent).contains(percent) {
+                        mapped = .success(("set_multiview_audio_ducking", ["enabled": .bool(true), "volume_percent": .int(percent)]))
+                    } else {
+                        mapped = .failure(CLIUsageError("Usage: glassgrid multiview ducking [off|on|toggle|<5..60>|reset]"))
+                    }
+                }
             default:
                 mapped = .failure(CLIUsageError("Unsupported multiview subcommand '\(sub)'."))
             }
@@ -553,12 +595,14 @@ enum GlassGridCLIMain {
           now-playing                              Show current video, chapters, and description
           tabs                                     List open tabs across windows
           play | pause | toggle | mute | unmute    Control playback
+          playback <play|pause|toggle|mute|unmute|flip>
+          flip                                     Flip immediately to previous stream (⌘J)
           seek <seconds|+delta|-delta>             Seek active video
           speed <0.25..4.0>                        Set playback speed
           search <query>                           Search YouTube
           open <https-url>                         Open validated HTTPS URL
           service <id>                             Open streaming service (youtube, yttv, twitch, primevideo, crunchyroll, ...)
-          multiview <enter|exit|toggle|layout|audio|solo|add|remove|auto-focus|watch-party>
+          multiview <enter|exit|toggle|layout|audio|solo|add|remove|auto-focus|ducking|watch-party>
           workspace <list|save <name>|launch <name-or-id>>
           preset <name>                            Launch saved Multiview preset
           mini-player <enter|exit|toggle|compact|standard|large|extraLarge>  Control floating Mini-Player or grid size
@@ -574,11 +618,390 @@ enum GlassGridCLIMain {
           frame-step <forward|backward> [fps]      Step one frame forward or backward on non-DRM VOD
           queue <list|add|play-next|advance|remove|clear>
           notes <get|set|append|clear|export>      Manage per-video Markdown study notes
+          backup <export <path>|inspect <path>>    Export or inspect a zero-secret .glassgrid sync bundle
 
         OPTIONS:
           --json                                   Print structured JSON output
           --no-launch                              Do not auto-launch GlassGrid You if closed
           -h, --help                               Show this help
         """)
+    }
+
+    // MARK: - Backup & Sync Bundle (.glassgrid)
+
+    private static func runBackupCommand(
+        args: [String],
+        jsonOutput: Bool,
+        client: AgentUnixSocketClient
+    ) -> Int32 {
+        guard let sub = args.first?.lowercased() else {
+            return printBackupError(
+                code: "usage_error",
+                message: "Usage: glassgrid backup <export <path>|inspect <path>>",
+                jsonOutput: jsonOutput,
+                exitCode: 2
+            )
+        }
+
+        switch sub {
+        case "inspect":
+            guard args.count == 2, !args[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return printBackupError(
+                    code: "usage_error",
+                    message: "Usage: glassgrid backup inspect <path.glassgrid>",
+                    jsonOutput: jsonOutput,
+                    exitCode: 2
+                )
+            }
+            return runBackupInspect(rawPath: args[1], jsonOutput: jsonOutput)
+
+        case "export":
+            guard args.count == 2, !args[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return printBackupError(
+                    code: "usage_error",
+                    message: "Usage: glassgrid backup export <path.glassgrid>",
+                    jsonOutput: jsonOutput,
+                    exitCode: 2
+                )
+            }
+            return runBackupExport(rawPath: args[1], jsonOutput: jsonOutput, client: client)
+
+        default:
+            return printBackupError(
+                code: "usage_error",
+                message: "Usage: glassgrid backup <export <path>|inspect <path>>",
+                jsonOutput: jsonOutput,
+                exitCode: 2
+            )
+        }
+    }
+
+    private static func runBackupInspect(rawPath: String, jsonOutput: Bool) -> Int32 {
+        let targetPath = resolvedLocalPath(rawPath)
+        var lst = stat()
+        guard lstat(targetPath, &lst) == 0 else {
+            let reason = String(cString: strerror(errno))
+            return printBackupError(
+                code: "file_not_found",
+                message: "Cannot stat '\(targetPath)': \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+        let fileType = lst.st_mode & S_IFMT
+        if fileType == S_IFLNK {
+            return printBackupError(
+                code: "symlink_refused",
+                message: "Refusing to inspect symlink target: \(targetPath)",
+                jsonOutput: jsonOutput
+            )
+        }
+        guard fileType == S_IFREG else {
+            return printBackupError(
+                code: "not_regular_file",
+                message: "Target is not a regular file: \(targetPath)",
+                jsonOutput: jsonOutput
+            )
+        }
+        guard lst.st_size > 0 else {
+            return printBackupError(
+                code: "empty_payload",
+                message: GlassGridSyncBundleError.emptyPayload.localizedDescription,
+                jsonOutput: jsonOutput
+            )
+        }
+        guard lst.st_size <= Int64(GlassGridSyncBundleCodec.maxPayloadBytes) else {
+            return printBackupError(
+                code: "payload_too_large",
+                message: GlassGridSyncBundleError.payloadTooLarge(
+                    bytes: Int(min(lst.st_size, Int64(Int.max))),
+                    limit: GlassGridSyncBundleCodec.maxPayloadBytes
+                ).localizedDescription,
+                jsonOutput: jsonOutput
+            )
+        }
+
+        let fd = open(targetPath, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else {
+            let reason = String(cString: strerror(errno))
+            return printBackupError(
+                code: "open_failed",
+                message: "Cannot open '\(targetPath)': \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+        defer { close(fd) }
+
+        var fst = stat()
+        guard fstat(fd, &fst) == 0 else {
+            let reason = String(cString: strerror(errno))
+            return printBackupError(
+                code: "stat_failed",
+                message: "Cannot verify file descriptor for '\(targetPath)': \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+        guard (fst.st_mode & S_IFMT) == S_IFREG else {
+            return printBackupError(
+                code: "not_regular_file",
+                message: "Target is not a regular file: \(targetPath)",
+                jsonOutput: jsonOutput
+            )
+        }
+        guard fst.st_size > 0 && fst.st_size <= Int64(GlassGridSyncBundleCodec.maxPayloadBytes) else {
+            return printBackupError(
+                code: "payload_too_large",
+                message: "Sync bundle size (\(fst.st_size) bytes) must be between 1 and \(GlassGridSyncBundleCodec.maxPayloadBytes) bytes.",
+                jsonOutput: jsonOutput
+            )
+        }
+
+        let maxRead = GlassGridSyncBundleCodec.maxPayloadBytes + 1
+        var data = Data()
+        data.reserveCapacity(Int(fst.st_size))
+        var chunk = [UInt8](repeating: 0, count: 65_536)
+        while data.count < maxRead {
+            let remaining = maxRead - data.count
+            let toRead = min(chunk.count, remaining)
+            let bytesRead = chunk.withUnsafeMutableBytes { buf in
+                Darwin.read(fd, buf.baseAddress, toRead)
+            }
+            if bytesRead < 0 {
+                if errno == EINTR { continue }
+                let reason = String(cString: strerror(errno))
+                return printBackupError(
+                    code: "read_failed",
+                    message: "Failed reading '\(targetPath)': \(reason)",
+                    jsonOutput: jsonOutput
+                )
+            }
+            if bytesRead == 0 {
+                break
+            }
+            data.append(chunk, count: bytesRead)
+        }
+
+        let bundle: GlassGridSyncBundle
+        do {
+            bundle = try GlassGridSyncBundleCodec.decode(from: data, tier: .fullControl)
+        } catch {
+            return printBackupError(
+                code: "invalid_bundle",
+                message: error.localizedDescription,
+                jsonOutput: jsonOutput
+            )
+        }
+
+        let counts = bundle.counts
+        let formatter = ISO8601DateFormatter()
+        let exportedAtISO = formatter.string(from: bundle.exportedAt)
+
+        if jsonOutput {
+            let dataPayload: JSONValue = .object([
+                "path": .string(targetPath),
+                "byteCount": .int(data.count),
+                "schemaVersion": .int(bundle.schemaVersion),
+                "appVersion": .string(bundle.appVersion),
+                "exportedAt": .string(exportedAtISO),
+                "zeroSecretsVerified": .bool(true),
+                "counts": .object([
+                    "savedWorkspaces": .int(counts.savedWorkspaces),
+                    "multiviewPresets": .int(counts.multiviewPresets),
+                    "bookmarks": .int(counts.bookmarks),
+                    "pinnedFolders": .int(counts.pinnedFolders),
+                    "pinnedChannels": .int(counts.pinnedChannels),
+                    "enabledServices": .int(counts.enabledServices)
+                ])
+            ])
+            print(AgentCommandOutcome.success("Valid .glassgrid sync bundle.", data: dataPayload).toJSONValue().encodedString(prettyPrinted: true))
+        } else {
+            print("""
+            Valid .glassgrid Sync Bundle: \(targetPath)
+              Schema: v\(bundle.schemaVersion) · App: \(bundle.appVersion) · Exported: \(exportedAtISO) · Size: \(data.count) bytes
+              Workspaces: \(counts.savedWorkspaces) · Multiview Presets: \(counts.multiviewPresets) · Bookmarks: \(counts.bookmarks)
+              Pinned Folders: \(counts.pinnedFolders) · Pinned Channels: \(counts.pinnedChannels) · Enabled Services: \(counts.enabledServices)
+              Zero-secret boundary verified (no tokens, cookies, or automation flags).
+            """)
+        }
+        return 0
+    }
+
+    private static func runBackupExport(
+        rawPath: String,
+        jsonOutput: Bool,
+        client: AgentUnixSocketClient
+    ) -> Int32 {
+        let targetPath = resolvedLocalPath(rawPath)
+        if let pathError = validateExportTargetPath(targetPath) {
+            return printBackupError(code: pathError.code, message: pathError.message, jsonOutput: jsonOutput)
+        }
+
+        let req = AgentIPCRequest(
+            kind: .toolCall(toolName: "export_sync_bundle", arguments: [:], source: .cli, clientName: "glassgrid-cli")
+        )
+        let bundleData: Data
+        let bundle: GlassGridSyncBundle
+        switch client.send(req) {
+        case .failure(let error):
+            return printBackupError(code: "client_error", message: error.message, jsonOutput: jsonOutput)
+        case .success(let response):
+            switch response.kind {
+            case .commandOutcome(let outcome):
+                guard outcome.ok else {
+                    return printBackupError(
+                        code: outcome.errorCode ?? "export_failed",
+                        message: outcome.message,
+                        jsonOutput: jsonOutput
+                    )
+                }
+                guard let bundleJSON = outcome.data?.objectValue?["bundleJSON"]?.stringValue,
+                      !bundleJSON.isEmpty else {
+                    return printBackupError(
+                        code: "invalid_response",
+                        message: "App did not return bundleJSON payload.",
+                        jsonOutput: jsonOutput
+                    )
+                }
+                do {
+                    let rawData = Data(bundleJSON.utf8)
+                    bundle = try GlassGridSyncBundleCodec.decode(from: rawData, tier: .fullControl)
+                    bundleData = try GlassGridSyncBundleCodec.encode(bundle)
+                } catch {
+                    return printBackupError(
+                        code: "invalid_bundle",
+                        message: error.localizedDescription,
+                        jsonOutput: jsonOutput
+                    )
+                }
+            case .error(let code, let message):
+                return printBackupError(code: code, message: message, jsonOutput: jsonOutput)
+            default:
+                return printBackupError(
+                    code: "unexpected_response",
+                    message: "Unexpected IPC response.",
+                    jsonOutput: jsonOutput
+                )
+            }
+        }
+
+        if let pathError = validateExportTargetPath(targetPath) {
+            return printBackupError(code: pathError.code, message: pathError.message, jsonOutput: jsonOutput)
+        }
+
+        let targetURL = URL(fileURLWithPath: targetPath)
+        let parentDir = targetURL.deletingLastPathComponent().path
+        let tempPath = (parentDir as NSString).appendingPathComponent(".glassgrid-export-\(UUID().uuidString).tmp")
+
+        let fd = open(tempPath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        guard fd >= 0 else {
+            let reason = String(cString: strerror(errno))
+            return printBackupError(
+                code: "write_failed",
+                message: "Cannot create temporary file in '\(parentDir)': \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+
+        var writeSucceeded = false
+        defer {
+            if !writeSucceeded {
+                unlink(tempPath)
+            }
+        }
+
+        let bytesWritten: Bool = bundleData.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress else { return false }
+            var offset = 0
+            while offset < bundleData.count {
+                let n = Darwin.write(fd, base.advanced(by: offset), bundleData.count - offset)
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                offset += n
+            }
+            return true
+        }
+        guard bytesWritten else {
+            let reason = String(cString: strerror(errno))
+            close(fd)
+            return printBackupError(
+                code: "write_failed",
+                message: "Failed writing sync bundle: \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+        _ = fsync(fd)
+        close(fd)
+
+        if let pathError = validateExportTargetPath(targetPath) {
+            return printBackupError(code: pathError.code, message: pathError.message, jsonOutput: jsonOutput)
+        }
+        guard rename(tempPath, targetPath) == 0 else {
+            let reason = String(cString: strerror(errno))
+            return printBackupError(
+                code: "rename_failed",
+                message: "Failed finalizing '\(targetPath)': \(reason)",
+                jsonOutput: jsonOutput
+            )
+        }
+        writeSucceeded = true
+
+        let counts = bundle.counts
+        if jsonOutput {
+            let payload: JSONValue = .object([
+                "path": .string(targetPath),
+                "byteCount": .int(bundleData.count),
+                "counts": .object([
+                    "savedWorkspaces": .int(counts.savedWorkspaces),
+                    "multiviewPresets": .int(counts.multiviewPresets),
+                    "bookmarks": .int(counts.bookmarks),
+                    "pinnedFolders": .int(counts.pinnedFolders),
+                    "pinnedChannels": .int(counts.pinnedChannels),
+                    "enabledServices": .int(counts.enabledServices)
+                ])
+            ])
+            print(AgentCommandOutcome.success("Exported .glassgrid sync bundle.", data: payload).toJSONValue().encodedString(prettyPrinted: true))
+        } else {
+            print("Exported zero-secret .glassgrid sync bundle (\(bundleData.count) bytes) to \(targetPath)")
+        }
+        return 0
+    }
+
+    private static func validateExportTargetPath(_ targetPath: String) -> (code: String, message: String)? {
+        var lst = stat()
+        if lstat(targetPath, &lst) == 0 {
+            let fileType = lst.st_mode & S_IFMT
+            if fileType == S_IFLNK {
+                return ("symlink_refused", "Refusing to overwrite symlink target: \(targetPath)")
+            }
+            if fileType != S_IFREG {
+                return ("not_regular_file", "Export target exists and is not a regular file: \(targetPath)")
+            }
+        }
+        let parentDir = URL(fileURLWithPath: targetPath).deletingLastPathComponent().path
+        var parentSt = stat()
+        guard stat(parentDir, &parentSt) == 0, (parentSt.st_mode & S_IFMT) == S_IFDIR else {
+            return ("missing_parent_directory", "Parent directory does not exist: \(parentDir)")
+        }
+        return nil
+    }
+
+    private static func resolvedLocalPath(_ rawPath: String) -> String {
+        let expanded = (rawPath as NSString).expandingTildeInPath
+        return URL(fileURLWithPath: expanded).path
+    }
+
+    private static func printBackupError(
+        code: String,
+        message: String,
+        jsonOutput: Bool,
+        exitCode: Int32 = 1
+    ) -> Int32 {
+        if jsonOutput {
+            print(AgentCommandOutcome.failure(code: code, message: message).toJSONValue().encodedString(prettyPrinted: true))
+        } else {
+            fputs("Error (\(code)): \(message)\n", stderr)
+        }
+        return exitCode
     }
 }

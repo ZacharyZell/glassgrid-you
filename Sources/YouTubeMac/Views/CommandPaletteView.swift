@@ -67,12 +67,18 @@ struct CommandPaletteView: View {
 
     @ViewBuilder
     private var searchHeader: some View {
+        let isSurfMode = controller.isChannelSurfPaletteMode
         HStack(spacing: AppSpacing.md) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: isSurfMode ? "arrow.left.arrow.right" : "magnifyingglass")
                 .font(AppIconFont.nav(weight: .semibold))
                 .foregroundStyle(AppleTheme.accentText)
 
-            TextField("Search YouTube, open tabs, presets, or actions…", text: $controller.commandPaletteQuery)
+            TextField(
+                isSurfMode
+                    ? "Quick Channel-Surf — Switch or flip recent streams (⌘J)..."
+                    : "Search YouTube, open tabs, presets, or actions…",
+                text: $controller.commandPaletteQuery
+            )
                 .textFieldStyle(.plain)
                 .font(AppFont.body)
                 .focused($isSearchFocused)
@@ -124,11 +130,16 @@ struct CommandPaletteView: View {
     private var resultsList: some View {
         let currentItems = items
         if currentItems.isEmpty {
+            let isSurfMode = controller.isChannelSurfPaletteMode
             VStack(spacing: AppSpacing.sm) {
-                Image(systemName: "magnifyingglass")
+                Image(systemName: isSurfMode ? "arrow.left.arrow.right" : "magnifyingglass")
                     .font(AppIconFont.xl)
                     .foregroundStyle(AppleTheme.textMuted)
-                Text("Type to search YouTube, jump to a tab, or run an action")
+                Text(
+                    isSurfMode
+                        ? "No matching recent streams — visit a video or stream to populate Channel-Surf"
+                        : "Type to search YouTube, jump to a tab, or run an action"
+                )
                     .font(AppFont.callout)
                     .foregroundStyle(AppleTheme.textSecondary)
             }
@@ -260,7 +271,7 @@ struct CommandPaletteView: View {
                     .font(AppFont.caption)
             }
             Spacer()
-            Text("⌘L to edit URL directly")
+            Text(controller.isChannelSurfPaletteMode ? "⌘J flip last stream · ⌘K full palette" : "⌘L to edit URL directly")
                 .font(AppFont.caption)
         }
         .foregroundStyle(AppleTheme.textSecondary)

@@ -570,6 +570,15 @@ public final class AgentBridgeController: AgentCommandExecutor {
         case "share_multiview_watch_party":
             return executeShareMultiviewWatchParty(args: args, coordinator: coordinator)
 
+        case "set_multiview_audio_ducking":
+            return executeSetMultiviewAudioDucking(args: args, coordinator: coordinator)
+
+        case "export_sync_bundle":
+            return executeExportSyncBundle(coordinator: coordinator)
+
+        case "flip_last_stream":
+            return executeFlipLastStream(args: args, coordinator: coordinator)
+
         default:
             return .failure(code: "unknown_tool", message: "Unknown tool '\(name)'.")
         }
@@ -1587,6 +1596,16 @@ public final class AgentBridgeController: AgentCommandExecutor {
         if let v = args["hide_comments"]?.boolValue { s.hideComments = v }
         if let v = args["hide_home_feed"]?.boolValue { s.hideHomeFeed = v }
         if let v = args["multiview_audio_ducking"]?.boolValue { s.multiviewAudioDuckingEnabled = v }
+        if let rawDuckPercent = args["multiview_duck_volume_percent"] {
+            guard let percent = rawDuckPercent.intValue,
+                  (MultiviewAudioMixer.minDuckVolumePercent...MultiviewAudioMixer.maxDuckVolumePercent).contains(percent) else {
+                return .failure(
+                    code: "invalid_arguments",
+                    message: "multiview_duck_volume_percent must be an integer between \(MultiviewAudioMixer.minDuckVolumePercent) and \(MultiviewAudioMixer.maxDuckVolumePercent)."
+                )
+            }
+            s.multiviewDuckVolumePercent = percent
+        }
         if let rawQ = args["preferred_quality"]?.stringValue {
             switch rawQ {
             case "auto": s.preferredQuality = .auto
@@ -2348,6 +2367,129 @@ public final class AgentBridgeController: AgentCommandExecutor {
         )
     }
 
+    private func executeSetMultiviewAudioDucking(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator
+    ) -> AgentCommandOutcome {
+        let winID = args["window_id"]?.stringValue
+        if let winID, resolveWindow(idString: winID, fallback: nil) == nil {
+            return .failure(code: "not_found", message: "Window '\(winID)' not found.")
+        }
+        guard let controller = resolveWindow(idString: winID, fallback: coordinator.commandTarget) else {
+            return .failure(code: "no_window", message: "No open GlassGrid You window.")
+        }
+        guard !controller.hasLiveFullscreenTab, !coordinator.floatingMiniPlayer.hasLiveFullscreenTab else {
+            return .failure(
+                code: "blocked_by_fullscreen",
+                message: "Cannot update Multiview audio ducking while a video is in WebKit fullscreen."
+            )
+        }
+
+        var volumePercent: Int? = nil
+        if let rawPercent = args["volume_percent"] {
+            guard let parsed = rawPercent.intValue,
+                  (MultiviewAudioMixer.minDuckVolumePercent...MultiviewAudioMixer.maxDuckVolumePercent).contains(parsed) else {
+                return .failure(
+                    code: "invalid_arguments",
+                    message: "volume_percent must be an integer between \(MultiviewAudioMixer.minDuckVolumePercent) and \(MultiviewAudioMixer.maxDuckVolumePercent)."
+                )
+            }
+            volumePercent = parsed
+        }
+
+        let resetCustomMix = args["reset_custom_mix"]?.boolValue ?? false
+        if resetCustomMix {
+            controller.resetMultiviewMixer(showFeedback: false)
+        }
+
+        let targetEnabled: Bool
+        if let explicitEnabled = args["enabled"]?.boolValue {
+            targetEnabled = explicitEnabled
+        } else if volumePercent != nil || resetCustomMix {
+            targetEnabled = coordinator.settings.multiviewAudioDuckingEnabled
+        } else {
+            targetEnabled = !coordinator.settings.multiviewAudioDuckingEnabled
+        }
+
+        let finalEnabled = controller.setMultiviewAudioDucking(
+            enabled: targetEnabled,
+            volumePercent: volumePercent,
+            showFeedback: true
+        )
+        let finalPercent = coordinator.settings.multiviewDuckVolumePercent
+        let summary = finalEnabled
+            ? "Multiview Background Ducking \(finalPercent)%"
+            : "Multiview Background Ducking Off"
+        return .success(summary, data: buildMultiviewJSON(windowIDString: controller.windowID.uuidString))
+    }
+
+    private func executeExportSyncBundle(coordinator: AppCoordinator) -> AgentCommandOutcome {
+        let bundle = coordinator.buildSyncBundle()
+        let data: Data
+        do {
+            data = try GlassGridSyncBundleCodec.encode(bundle)
+        } catch {
+            return .failure(code: "export_failed", message: error.localizedDescription)
+        }
+        guard let bundleJSON = String(data: data, encoding: .utf8),
+              let bundleObject = try? JSONValue.decode(from: data) else {
+            return .failure(code: "export_failed", message: "Unable to serialize sync bundle JSON.")
+        }
+        let countsObj: JSONValue = .object([
+            "savedWorkspaces": .int(bundle.counts.savedWorkspaces),
+            "multiviewPresets": .int(bundle.counts.multiviewPresets),
+            "bookmarks": .int(bundle.counts.bookmarks),
+            "pinnedFolders": .int(bundle.counts.pinnedFolders),
+            "pinnedChannels": .int(bundle.counts.pinnedChannels),
+            "enabledServices": .int(bundle.counts.enabledServices)
+        ])
+        return .success(
+            "Exported non-secret .glassgrid sync bundle (\(data.count) bytes).",
+            data: .object([
+                "bundle": bundleObject,
+                "bundleJSON": .string(bundleJSON),
+                "byteCount": .int(data.count),
+                "counts": countsObj
+            ])
+        )
+    }
+
+    private func executeFlipLastStream(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator
+    ) -> AgentCommandOutcome {
+        let winID = args["window_id"]?.stringValue
+        if let winID, resolveWindow(idString: winID, fallback: nil) == nil {
+            return .failure(code: "not_found", message: "Window '\(winID)' not found.")
+        }
+        guard let controller = resolveWindow(idString: winID, fallback: coordinator.commandTarget) else {
+            return .failure(code: "no_window", message: "No open GlassGrid You window.")
+        }
+        guard !controller.hasLiveFullscreenTab, !coordinator.floatingMiniPlayer.hasLiveFullscreenTab else {
+            return .failure(
+                code: "blocked_by_fullscreen",
+                message: "Cannot flip streams while a video is in WebKit fullscreen."
+            )
+        }
+        guard let entry = controller.flipToLastStream() else {
+            return .failure(code: "no_previous_stream", message: "No previous stream in Channel-Surf history.")
+        }
+        let cleanTitle = AgentSecurity.sanitizeWebText(entry.title, maxLength: AgentSecurity.maxWebTitleLength).text
+        let cleanChannel = AgentSecurity.sanitizeWebText(entry.channel, maxLength: AgentSecurity.maxChannelNameLength).text
+        return .success(
+            "Flipped to \(cleanTitle)",
+            data: .object([
+                "contentTrust": .string(AgentSecurity.untrustedWebContentTag),
+                "windowID": .string(controller.windowID.uuidString),
+                "title": .string(cleanTitle),
+                "channel": .string(cleanChannel),
+                "url": .string(entry.urlString),
+                "serviceID": entry.serviceID.map(JSONValue.string) ?? .null,
+                "routingMode": .string(entry.routingMode.rawValue)
+            ])
+        )
+    }
+
     private func buildWorkspaceJSON(_ workspace: WindowWorkspace) -> JSONValue {
         let windowsJSON: [JSONValue] = workspace.windows.map { win in
             .object([
@@ -2561,6 +2703,8 @@ public final class AgentBridgeController: AgentCommandExecutor {
             "layoutMode": .string(ctrl.multiviewLayoutMode.rawValue),
             "soloTabID": ctrl.soloMultiviewTabID.map { .string($0.uuidString) } ?? .null,
             "audioTabID": ctrl.multiviewAudioTabID.map { .string($0.uuidString) } ?? .null,
+            "audioDuckingEnabled": .bool(coordinator.settings.multiviewAudioDuckingEnabled),
+            "duckVolumePercent": .int(coordinator.settings.multiviewDuckVolumePercent),
             "hasCustomMix": .bool(ctrl.hasCustomMultiviewMix),
             "offsetLockEnabled": .bool(ctrl.multiviewOffsetLockEnabled),
             "smartAudioFocusEnabled": .bool(coordinator.settings.smartAudioFocusEnabled),

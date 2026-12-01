@@ -59,6 +59,7 @@ public final class AppSettings {
         static let savedMultiviewPresets = "ytmac.savedMultiviewPresets"
         static let multiviewQualityCeiling = "ytmac.multiviewQualityCeiling"
         static let multiviewAudioDuckingEnabled = "ytmac.multiviewAudioDuckingEnabled"
+        static let multiviewDuckVolumePercent = "ytmac.multiviewDuckVolumePercent"
         static let automaticallyChecksForUpdates = "ytmac.automaticallyChecksForUpdates"
         static let hasCompletedStreamingOnboarding = "ytmac.hasCompletedStreamingOnboarding"
         static let enabledStreamingServiceIDs = "ytmac.enabledStreamingServiceIDs"
@@ -95,6 +96,7 @@ public final class AppSettings {
         static let videoNotesByVideoID = "ytmac.videoNotesByVideoID"
         static let savedWorkspaces = "ytmac.savedWorkspaces"
         static let smartAudioFocusEnabled = "ytmac.smartAudioFocusEnabled"
+        static let channelSurfHistory = "ytmac.channelSurfHistory"
     }
 
     @ObservationIgnored
@@ -505,6 +507,19 @@ public final class AppSettings {
         }
     }
 
+    public var multiviewDuckVolumePercent: Int {
+        didSet {
+            let clamped = MultiviewAudioMixer.clampDuckVolume(multiviewDuckVolumePercent)
+            if multiviewDuckVolumePercent != clamped {
+                multiviewDuckVolumePercent = clamped
+                return
+            }
+            guard multiviewDuckVolumePercent != oldValue else { return }
+            defaults.set(multiviewDuckVolumePercent, forKey: Keys.multiviewDuckVolumePercent)
+            onMultiviewAudioDuckingDidChange?(multiviewAudioDuckingEnabled)
+        }
+    }
+
     public var automaticallyChecksForUpdates: Bool {
         didSet {
             guard automaticallyChecksForUpdates != oldValue else { return }
@@ -855,6 +870,18 @@ public final class AppSettings {
         }
     }
 
+    public var channelSurfHistory: [ChannelSurfEntry] {
+        didSet {
+            let sanitized = ChannelSurfHistory.sanitize(channelSurfHistory)
+            if channelSurfHistory != sanitized {
+                channelSurfHistory = sanitized
+                return
+            }
+            guard channelSurfHistory != oldValue else { return }
+            saveChannelSurfHistory()
+        }
+    }
+
     public var channelInboxHideWatched: Bool {
         didSet {
             guard channelInboxHideWatched != oldValue else { return }
@@ -1062,6 +1089,11 @@ public final class AppSettings {
         self.autoPauseOnSystemEvents = defaults.object(forKey: Keys.autoPauseOnSystemEvents) as? Bool ?? true
         self.searchAutocompleteEnabled = defaults.object(forKey: Keys.searchAutocompleteEnabled) as? Bool ?? true
         self.multiviewAudioDuckingEnabled = defaults.object(forKey: Keys.multiviewAudioDuckingEnabled) as? Bool ?? false
+        if let storedDuckVolume = defaults.object(forKey: Keys.multiviewDuckVolumePercent) as? Int {
+            self.multiviewDuckVolumePercent = MultiviewAudioMixer.clampDuckVolume(storedDuckVolume)
+        } else {
+            self.multiviewDuckVolumePercent = MultiviewAudioMixer.defaultDuckVolumePercent
+        }
         self.automaticallyChecksForUpdates = defaults.object(forKey: Keys.automaticallyChecksForUpdates) as? Bool ?? true
         self.hasCompletedStreamingOnboarding = defaults.object(forKey: Keys.hasCompletedStreamingOnboarding) as? Bool ?? false
         self.agentControlEnabled = defaults.object(forKey: Keys.agentControlEnabled) as? Bool ?? false
@@ -1275,6 +1307,13 @@ public final class AppSettings {
         } else {
             self.videoNotesByVideoID = [:]
         }
+
+        if let data = defaults.data(forKey: Keys.channelSurfHistory),
+           let decoded = try? JSONDecoder().decode([ChannelSurfEntry].self, from: data) {
+            self.channelSurfHistory = ChannelSurfHistory.sanitize(decoded)
+        } else {
+            self.channelSurfHistory = []
+        }
     }
 
     public var preferredColorScheme: ColorScheme? {
@@ -1425,6 +1464,7 @@ public final class AppSettings {
         continueWatching = []
         watchedChannels = []
         savedMultiviewPresets = []
+        channelSurfHistory = []
     }
 
     private func saveGlobalHotKeyBindings() {
@@ -1506,6 +1546,12 @@ public final class AppSettings {
     private func saveVideoNotesByVideoID() {
         if let data = try? JSONEncoder().encode(videoNotesByVideoID) {
             defaults.set(data, forKey: Keys.videoNotesByVideoID)
+        }
+    }
+
+    private func saveChannelSurfHistory() {
+        if let data = try? JSONEncoder().encode(channelSurfHistory) {
+            defaults.set(data, forKey: Keys.channelSurfHistory)
         }
     }
 

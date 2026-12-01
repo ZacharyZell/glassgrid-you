@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import UniformTypeIdentifiers
 import WebKit
 import YouTubeMacCore
 
@@ -913,6 +914,303 @@ public final class AppCoordinator {
         for controller in openWindows where controller.isMultiviewActive {
             controller.evaluateSmartAudioFocus(snapshot: snapshot)
         }
+    }
+
+    // MARK: - Backup & Multi-Mac Sync Bundle (.glassgrid)
+
+    public func buildSyncBundle() -> GlassGridSyncBundle {
+        let syncSettings = GlassGridSyncSettings(
+            appearance: settings.appearance,
+            holidayThemeSelection: settings.holidayThemeSelection,
+            holidayEffectsIntensity: settings.holidayEffectsIntensity,
+            alwaysShowTabBar: settings.alwaysShowTabBar,
+            isSidebarVisible: settings.isSidebarVisible,
+            compactHeaderMode: settings.compactHeaderMode,
+            showHomeShelf: settings.showHomeShelf,
+            showMenuBarControls: settings.showMenuBarControls,
+            notchMediaHUDEnabled: settings.notchMediaHUDEnabled,
+            startupDestination: settings.startupDestination,
+            restoreTabsOnLaunch: settings.restoreTabsOnLaunch,
+            openExternalLinksInBrowser: settings.openExternalLinksInBrowser,
+            searchAutocompleteEnabled: settings.searchAutocompleteEnabled,
+            singleViewAutoPauseEnabled: settings.singleViewAutoPauseEnabled,
+            autoPauseOnSystemEvents: settings.autoPauseOnSystemEvents,
+            miniPlayerAllSpaces: settings.miniPlayerAllSpaces,
+            autoMiniPlayerOnLeave: settings.autoMiniPlayerOnLeave,
+            miniPlayerOpacity: settings.miniPlayerOpacity,
+            miniPlayerPeekAwayEnabled: settings.miniPlayerPeekAwayEnabled,
+            miniPlayerNightDimmerLevel: settings.miniPlayerNightDimmerLevel,
+            preferredQuality: settings.preferredQuality,
+            defaultPlaybackRate: settings.defaultPlaybackRate,
+            videoAspectFillEnabled: settings.videoAspectFillEnabled,
+            preferOriginalAudio: settings.preferOriginalAudio,
+            multiviewQualityCeiling: settings.multiviewQualityCeiling,
+            multiviewAudioDuckingEnabled: settings.multiviewAudioDuckingEnabled,
+            multiviewDuckVolumePercent: settings.multiviewDuckVolumePercent,
+            hideShorts: settings.hideShorts,
+            redirectShortsToWatch: settings.redirectShortsToWatch,
+            cleanWebChrome: settings.cleanWebChrome,
+            cleanBoxStreamingPlayers: settings.cleanBoxStreamingPlayers,
+            hideWebHeader: settings.hideWebHeader,
+            autoTheaterMode: settings.autoTheaterMode,
+            hideEndScreens: settings.hideEndScreens,
+            hideWatchRecommendations: settings.hideWatchRecommendations,
+            hideComments: settings.hideComments,
+            hideHomeFeed: settings.hideHomeFeed,
+            disableAmbientMode: settings.disableAmbientMode,
+            autoDismissContinueWatching: settings.autoDismissContinueWatching,
+            sponsorBlockEnabled: settings.sponsorBlockEnabled,
+            sponsorBlockCategories: settings.sponsorBlockCategories.sorted(),
+            deArrowEnabled: settings.deArrowEnabled,
+            deArrowThumbnailsEnabled: settings.deArrowThumbnailsEnabled,
+            rydEnabled: settings.rydEnabled,
+            contentFilterConfig: settings.contentFilterConfig,
+            livePulseEnabled: settings.livePulseEnabled,
+            livePulseShowTicker: settings.livePulseShowTicker,
+            livePulseShowDrawer: settings.livePulseShowDrawer,
+            livePulseDrawerWidth: settings.livePulseDrawerWidth,
+            livePulseSpoilerDelay: settings.livePulseSpoilerDelay,
+            livePulseEnabledLeagues: settings.livePulseEnabledLeagues,
+            livePulseLeaguePriority: settings.livePulseLeaguePriority,
+            livePulseStreamFocusOnly: settings.livePulseStreamFocusOnly,
+            livePulseShowMarkets: settings.livePulseShowMarkets,
+            livePulseMenuBarPin: settings.livePulseMenuBarPin,
+            livePulseScoringFlashes: settings.livePulseScoringFlashes,
+            livePulseMaskScores: settings.livePulseMaskScores,
+            smartAudioFocusEnabled: settings.livePulseEnabled ? settings.smartAudioFocusEnabled : false
+        )
+
+        return GlassGridSyncBundleCodec.sanitize(
+            GlassGridSyncBundle(
+                schemaVersion: GlassGridSyncBundleCodec.currentSchemaVersion,
+                appVersion: GlassGridSyncBundleCodec.currentAppVersion,
+                exportedAt: Date(),
+                savedWorkspaces: settings.savedWorkspaces,
+                multiviewPresets: settings.savedMultiviewPresets,
+                bookmarks: settings.videoBookmarks,
+                pinnedFolders: settings.pinnedFolders,
+                pinnedChannels: settings.pinnedItems,
+                enabledServices: settings.enabledStreamingServiceIDs,
+                settings: syncSettings
+            ),
+            tier: .fullControl
+        )
+    }
+
+    public func exportSyncBundleData() throws -> Data {
+        try GlassGridSyncBundleCodec.encode(buildSyncBundle())
+    }
+
+    @discardableResult
+    public func applySyncBundle(
+        _ bundle: GlassGridSyncBundle,
+        mode: GlassGridSyncImportMode
+    ) -> GlassGridSyncImportSummary {
+        let (resolved, summary) = GlassGridSyncBundleCodec.merge(
+            existing: buildSyncBundle(),
+            incoming: bundle,
+            mode: mode
+        )
+
+        settings.savedWorkspaces = resolved.savedWorkspaces
+        settings.savedMultiviewPresets = resolved.multiviewPresets
+        settings.videoBookmarks = resolved.bookmarks
+        settings.pinnedFolders = resolved.pinnedFolders
+        settings.pinnedItems = resolved.pinnedChannels
+        settings.enabledStreamingServiceIDs = resolved.enabledServices
+
+        let s = resolved.settings.sanitized()
+        settings.appearance = s.appearance
+        settings.holidayThemeSelection = s.holidayThemeSelection
+        settings.holidayEffectsIntensity = s.holidayEffectsIntensity
+        settings.alwaysShowTabBar = s.alwaysShowTabBar
+        settings.isSidebarVisible = s.isSidebarVisible
+        settings.compactHeaderMode = s.compactHeaderMode
+        settings.showHomeShelf = s.showHomeShelf
+        settings.showMenuBarControls = s.showMenuBarControls
+        settings.notchMediaHUDEnabled = s.notchMediaHUDEnabled
+        settings.startupDestination = s.startupDestination
+        settings.restoreTabsOnLaunch = s.restoreTabsOnLaunch
+        settings.openExternalLinksInBrowser = s.openExternalLinksInBrowser
+        settings.searchAutocompleteEnabled = s.searchAutocompleteEnabled
+        settings.singleViewAutoPauseEnabled = s.singleViewAutoPauseEnabled
+        settings.autoPauseOnSystemEvents = s.autoPauseOnSystemEvents
+        settings.miniPlayerAllSpaces = s.miniPlayerAllSpaces
+        settings.autoMiniPlayerOnLeave = s.autoMiniPlayerOnLeave
+        settings.miniPlayerOpacity = s.miniPlayerOpacity
+        settings.miniPlayerPeekAwayEnabled = s.miniPlayerPeekAwayEnabled
+        settings.miniPlayerNightDimmerLevel = s.miniPlayerNightDimmerLevel
+        settings.preferredQuality = s.preferredQuality
+        settings.defaultPlaybackRate = s.defaultPlaybackRate
+        settings.videoAspectFillEnabled = s.videoAspectFillEnabled
+        settings.preferOriginalAudio = s.preferOriginalAudio
+        settings.multiviewQualityCeiling = s.multiviewQualityCeiling
+        settings.multiviewAudioDuckingEnabled = s.multiviewAudioDuckingEnabled
+        settings.multiviewDuckVolumePercent = s.multiviewDuckVolumePercent
+        settings.hideShorts = s.hideShorts
+        settings.redirectShortsToWatch = s.redirectShortsToWatch
+        settings.cleanWebChrome = s.cleanWebChrome
+        settings.cleanBoxStreamingPlayers = s.cleanBoxStreamingPlayers
+        settings.hideWebHeader = s.hideWebHeader
+        settings.autoTheaterMode = s.autoTheaterMode
+        settings.hideEndScreens = s.hideEndScreens
+        settings.hideWatchRecommendations = s.hideWatchRecommendations
+        settings.hideComments = s.hideComments
+        settings.hideHomeFeed = s.hideHomeFeed
+        settings.disableAmbientMode = s.disableAmbientMode
+        settings.autoDismissContinueWatching = s.autoDismissContinueWatching
+        settings.sponsorBlockEnabled = s.sponsorBlockEnabled
+        settings.sponsorBlockCategories = Set(s.sponsorBlockCategories)
+        settings.deArrowEnabled = s.deArrowEnabled
+        settings.deArrowThumbnailsEnabled = s.deArrowThumbnailsEnabled
+        settings.rydEnabled = s.rydEnabled
+        settings.contentFilterConfig = s.contentFilterConfig
+        settings.livePulseEnabled = s.livePulseEnabled
+        settings.livePulseShowTicker = s.livePulseShowTicker
+        settings.livePulseShowDrawer = s.livePulseShowDrawer
+        settings.livePulseDrawerWidth = s.livePulseDrawerWidth
+        settings.livePulseSpoilerDelay = s.livePulseSpoilerDelay
+        settings.livePulseEnabledLeagues = s.livePulseEnabledLeagues
+        settings.livePulseLeaguePriority = s.livePulseLeaguePriority
+        settings.livePulseStreamFocusOnly = s.livePulseStreamFocusOnly
+        settings.livePulseShowMarkets = s.livePulseShowMarkets
+        settings.livePulseMenuBarPin = s.livePulseMenuBarPin
+        settings.livePulseScoringFlashes = s.livePulseScoringFlashes
+        settings.livePulseMaskScores = s.livePulseMaskScores
+        settings.smartAudioFocusEnabled = s.livePulseEnabled ? s.smartAudioFocusEnabled : false
+
+        return summary
+    }
+
+    @MainActor
+    public func presentExportSyncBundlePanel() {
+        guard !hasAnyWindowInLiveFullscreen,
+              !floatingMiniPlayer.hasLiveFullscreenTab else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before exporting sync bundle")
+            return
+        }
+
+        let syncType = UTType(filenameExtension: "glassgrid", conformingTo: .json) ?? .json
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [syncType]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = "GlassGrid-You-Backup.glassgrid"
+        panel.title = "Export Sync Bundle"
+        panel.message = "Save a zero-secret .glassgrid backup of your workspaces, Multiview presets, bookmarks, pins, and preferences."
+
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let destinationURL = panel.url else { return }
+
+        do {
+            let data = try exportSyncBundleData()
+            try data.write(to: destinationURL, options: .atomic)
+            commandTarget?.showHUD(icon: "square.and.arrow.up", message: "Exported Sync Bundle")
+        } catch {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: error.localizedDescription)
+        }
+    }
+
+    @MainActor
+    public func presentImportSyncBundlePanel(preselectedURL: URL? = nil) {
+        guard !hasAnyWindowInLiveFullscreen,
+              !floatingMiniPlayer.hasLiveFullscreenTab,
+              !openWindows.contains(where: {
+                  $0.mainWindow?.styleMask.contains(.fullScreen) == true || $0.isWindowInNativeFullScreen
+              }) else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before importing sync bundle")
+            return
+        }
+
+        let targetURL: URL
+        if let preselectedURL {
+            targetURL = preselectedURL
+        } else {
+            let syncType = UTType(filenameExtension: "glassgrid", conformingTo: .json) ?? .json
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [syncType, .json]
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            panel.canChooseFiles = true
+            panel.title = "Import Sync Bundle"
+            panel.message = "Select a .glassgrid backup bundle to merge or restore."
+
+            NSApp.activate(ignoringOtherApps: true)
+            guard panel.runModal() == .OK, let selectedURL = panel.url else { return }
+            targetURL = selectedURL
+        }
+
+        do {
+            let data = try Self.readBoundedSyncBundleData(from: targetURL)
+            let incoming = try GlassGridSyncBundleCodec.decode(from: data, tier: .fullControl)
+            let counts = incoming.counts
+
+            let alert = NSAlert()
+            alert.messageText = "Import GlassGrid Sync Bundle?"
+            alert.informativeText = """
+            Bundle contains \(counts.savedWorkspaces) workspaces, \(counts.multiviewPresets) Multiview presets, \(counts.bookmarks) bookmarks, \(counts.pinnedFolders) folders, \(counts.pinnedChannels) pinned items, and \(counts.enabledServices) enabled services.
+
+            Tokens, WebKit cookies, signed-in accounts, and automation/server flags are never imported.
+            """
+            alert.alertStyle = .informational
+            alert.addButton(withTitle: "Merge with Existing")
+            alert.addButton(withTitle: "Replace All")
+            alert.addButton(withTitle: "Cancel")
+
+            NSApp.activate(ignoringOtherApps: true)
+            let response = alert.runModal()
+            let mode: GlassGridSyncImportMode
+            switch response {
+            case .alertFirstButtonReturn:
+                mode = .merge
+            case .alertSecondButtonReturn:
+                mode = .replace
+            default:
+                return
+            }
+
+            let summary = applySyncBundle(incoming, mode: mode)
+            commandTarget?.showHUD(icon: "square.and.arrow.down", message: summary.humanSummary)
+        } catch {
+            let errorAlert = NSAlert()
+            errorAlert.messageText = "Unable to Import Sync Bundle"
+            errorAlert.informativeText = error.localizedDescription
+            errorAlert.alertStyle = .warning
+            errorAlert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            _ = errorAlert.runModal()
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: error.localizedDescription)
+        }
+    }
+
+    private static func readBoundedSyncBundleData(from url: URL) throws -> Data {
+        var st = stat()
+        guard stat(url.path, &st) == 0 else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        guard (st.st_mode & S_IFMT) == S_IFREG else {
+            throw GlassGridSyncBundleError.invalidJSON
+        }
+        guard st.st_size > 0 else {
+            throw GlassGridSyncBundleError.emptyPayload
+        }
+        let maxBytes = GlassGridSyncBundleCodec.maxPayloadBytes
+        guard st.st_size <= Int64(maxBytes) else {
+            throw GlassGridSyncBundleError.payloadTooLarge(
+                bytes: Int(min(st.st_size, Int64(Int.max))),
+                limit: maxBytes
+            )
+        }
+
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
+        guard !data.isEmpty else {
+            throw GlassGridSyncBundleError.emptyPayload
+        }
+        guard data.count <= maxBytes else {
+            throw GlassGridSyncBundleError.payloadTooLarge(bytes: data.count, limit: maxBytes)
+        }
+        return data
     }
 
     // MARK: - Shared Observers & Theme Cookie Sync

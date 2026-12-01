@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-PLUGIN_VERSION="${PLUGIN_VERSION:-1.6.0}"
+PLUGIN_VERSION="${PLUGIN_VERSION:-1.7.0}"
 STREAMDECK_DIR="$ROOT_DIR/extras/streamdeck-plugin"
 SD_PLUGIN_DIR="$STREAMDECK_DIR/com.glassgridyou.streamdeck.sdPlugin"
 RAYCAST_SCRIPTS_SRC="$ROOT_DIR/extras/raycast-glassgrid"
