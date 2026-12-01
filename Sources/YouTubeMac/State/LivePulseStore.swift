@@ -491,11 +491,12 @@ public final class LivePulseStore {
 
     private var hasVisibleActiveSurface: Bool {
         guard let coordinator, !isShutDown, settings.livePulseEnabled else { return false }
-        return coordinator.openWindows.contains { controller in
+        let hasLivePulseView = coordinator.openWindows.contains { controller in
             !controller.isMainWindowMiniaturized
             && controller.isMainWindowVisible
             && (controller.isLivePulseTickerRendered || controller.isLivePulseDrawerVisible)
         }
+        return hasLivePulseView || (settings.smartAudioFocusEnabled && coordinator.hasActiveMultiviewWindow)
     }
 
     private var hasAnyLiveGame: Bool {
@@ -1779,6 +1780,9 @@ public final class LivePulseStore {
         )
         if snapshot != nextSnapshot {
             snapshot = nextSnapshot
+        }
+        if settings.livePulseEnabled, !isShutDown {
+            coordinator?.evaluateSmartAudioFocus(snapshot: snapshot)
         }
     }
 }

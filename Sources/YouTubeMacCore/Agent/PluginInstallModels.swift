@@ -130,10 +130,10 @@ public enum PluginDistributionCatalog {
         "Library/Application Support/GlassGridYou/Installers"
 
     public static let streamDeckDownloadURL = URL(
-        string: "https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin"
+        string: "https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.6.0.streamDeckPlugin"
     )!
     public static let raycastScriptsDownloadURL = URL(
-        string: "https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.1.zip"
+        string: "https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.6.0.zip"
     )!
 }
 

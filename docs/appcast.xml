@@ -6,6 +6,28 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.6.0</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-6-0</sparkle:releaseNotesLink>
+      <pubDate>Tue, 01 Dec 2026 15:12:05 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.6.0</h2>
+        <ul>
+          <li><strong>Multi-Display Sports Wall Workspaces:</strong> Save and restore complete multi-window, multi-monitor streaming setups with normalized display geometry, layout presets, split ratios, and audio focus via <strong>Window</strong> menu, <code>&#8984;K</code>, CLI (<code>glassgrid workspace</code>), or MCP.</li>
+          <li><strong>Opt-In Smart Live-Sports Audio Auto-Focus:</strong> Strictly <strong>OFF by default</strong> (requires Live Pulse enabled); automatically shifts Multiview audio to crunch-time live games using zero-network local excitement scoring with a 45s dwell lock and 90s manual override grace (<code>&#8984;&#8997;1&ndash;4</code>).</li>
+          <li><strong>Watch-Party Sync Links (<code>wp=1</code>):</strong> Share exact Multiview sessions via <code>glassgridyou://multiview</code> links capturing stream URLs, layout, split ratios, playback timestamps (<code>t1..t4</code>), epoch anchor, and offset lock.</li>
+          <li><strong>42 Local MCP Tools, CLI Subcommands &amp; Stream Deck <code>v1.6.0.0</code>:</strong> Expands local MCP from <code>37 &rarr; 42</code> tools (<code>list_workspaces</code>, <code>save_workspace</code>, <code>launch_workspace</code>, <code>set_smart_audio_focus</code>, <code>share_multiview_watch_party</code>), adds <code>glassgrid workspace</code> &amp; <code>glassgrid multiview auto-focus|watch-party</code>, and verifies 176 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.6.0.dmg"
+        sparkle:edSignature="numlpqtSKxdiYiBrwi0hkYZh/Abn5kS4byvdiN73/2Xfb3c5zI/yOcM0tp4ncakrlqz4USZtmJNSakgxmZ0+Bw=="
+        length="11274917"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.5.1</title>
       <pubDate>Sun, 29 Nov 2026 21:15:09 +0000</pubDate>
       <sparkle:version>11</sparkle:version>

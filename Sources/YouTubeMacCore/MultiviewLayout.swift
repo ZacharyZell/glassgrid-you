@@ -1038,20 +1038,82 @@ public struct MultiviewStallDetector: Sendable {
     }
 }
 
-/// Decoded payload for a shareable `glassgridyou://multiview?layout=...&url=...` link.
+/// Decoded payload for a shareable `glassgridyou://multiview?layout=...&url=...` link (v1 standard & v2 Watch-Party Sync).
 public struct MultiviewSharePayload: Equatable, Sendable {
+    public static let maxSlotTimestampSeconds: Double = 43_200.0
+    public static let maxElapsedAnchorSeconds: Double = 7_200.0
+
     public let layoutMode: MultiviewLayoutMode
     public let urls: [URL]
+    public let isWatchParty: Bool
+    public let anchorEpochSeconds: Double?
+    public let slotTimestamps: [Double?]
+    public let offsetLockEnabled: Bool
+    public let splitRatios: MultiviewSplitRatios?
 
-    public init(layoutMode: MultiviewLayoutMode, urls: [URL]) {
+    public init(
+        layoutMode: MultiviewLayoutMode,
+        urls: [URL],
+        isWatchParty: Bool = false,
+        anchorEpochSeconds: Double? = nil,
+        slotTimestamps: [Double?] = [],
+        offsetLockEnabled: Bool = false,
+        splitRatios: MultiviewSplitRatios? = nil
+    ) {
         self.layoutMode = layoutMode
         self.urls = urls
+        self.isWatchParty = isWatchParty
+        if let anchor = anchorEpochSeconds, anchor.isFinite, anchor >= 0 {
+            self.anchorEpochSeconds = anchor
+        } else {
+            self.anchorEpochSeconds = nil
+        }
+        self.slotTimestamps = slotTimestamps.prefix(MultiviewGridLayout.maxTiles).map { maybeTime in
+            guard let t = maybeTime, t.isFinite, t >= 0 else { return nil }
+            return min(max(t, 0), Self.maxSlotTimestampSeconds)
+        }
+        self.offsetLockEnabled = offsetLockEnabled
+        self.splitRatios = splitRatios.map {
+            MultiviewSplitRatios(
+                columnRatio: $0.columnRatio,
+                rowRatio: $0.rowRatio,
+                spotlightRatio: $0.spotlightRatio,
+                stackedWeights: $0.stackedWeights
+            )
+        }
+    }
+
+    /// Computes the clamped target playback timestamp in seconds for `slotIndex` at `nowEpoch`.
+    public func targetMediaTime(slotIndex: Int, nowEpoch: Double) -> Double? {
+        guard nowEpoch.isFinite,
+              slotTimestamps.indices.contains(slotIndex),
+              let stored = slotTimestamps[slotIndex],
+              stored.isFinite,
+              stored >= 0 else {
+            return nil
+        }
+
+        let baseTime = min(max(stored, 0), Self.maxSlotTimestampSeconds)
+        guard let anchor = anchorEpochSeconds, anchor.isFinite else {
+            return baseTime
+        }
+        let rawElapsed = nowEpoch - anchor
+        guard rawElapsed.isFinite else {
+            return baseTime
+        }
+        let clampedElapsed = min(max(rawElapsed, 0), Self.maxElapsedAnchorSeconds)
+        return min(max(baseTime + clampedElapsed, 0), Self.maxSlotTimestampSeconds)
     }
 }
 
-/// Pure encoder/decoder for shareable `glassgridyou://multiview?layout=...&url=...` links,
+public typealias MultiviewShareLink = MultiviewShareLinkCodec
+
+/// Pure encoder/decoder for shareable `glassgridyou://multiview?layout=...&url=...` links (v1 & v2 Watch-Party Sync),
 /// strictly validating every stream URL through `AgentSecurity.validateURL` (HTTPS-only, zero SSRF/auth).
 public enum MultiviewShareLinkCodec {
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+    private static let maxSafeEpochSeconds: Double = 1_000_000_000_000.0
+
     public static func isMultiviewShareURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(),
               scheme == "glassgridyou" || scheme == "youtubemac" else {
@@ -1085,6 +1147,62 @@ public enum MultiviewShareLinkCodec {
         return components.url
     }
 
+    /// Encodes a Watch-Party Sync Link v2 capturing stream URLs, layout, split ratios, per-slot timestamps, anchor epoch, and offset lock.
+    public static func encodeWatchParty(
+        urlStrings: [String],
+        layoutMode: MultiviewLayoutMode = .auto,
+        anchorEpochSeconds: Double? = nil,
+        slotTimestamps: [Double?] = [],
+        offsetLockEnabled: Bool = false,
+        splitRatios: MultiviewSplitRatios? = nil
+    ) -> URL? {
+        let validURLs: [URL] = urlStrings.prefix(MultiviewGridLayout.maxTiles).compactMap { raw in
+            if case .success(let validated) = AgentSecurity.validateURL(raw, tier: .fullControl) {
+                return validated
+            }
+            return nil
+        }
+        guard (2...MultiviewGridLayout.maxTiles).contains(validURLs.count) else {
+            return nil
+        }
+
+        var components = URLComponents()
+        components.scheme = "glassgridyou"
+        components.host = "multiview"
+        var items = [URLQueryItem(name: "layout", value: layoutMode.rawValue)]
+        for url in validURLs {
+            items.append(URLQueryItem(name: "url", value: url.absoluteString))
+        }
+        items.append(URLQueryItem(name: "wp", value: "1"))
+
+        if let anchor = anchorEpochSeconds,
+           anchor.isFinite,
+           anchor >= 0,
+           anchor <= maxSafeEpochSeconds {
+            items.append(URLQueryItem(name: "anchor", value: String(Int(anchor.rounded()))))
+        }
+
+        for (index, maybeTime) in slotTimestamps.prefix(validURLs.count).enumerated() {
+            guard let t = maybeTime, t.isFinite, t >= 0 else { continue }
+            let clamped = min(max(t, 0), MultiviewSharePayload.maxSlotTimestampSeconds)
+            items.append(URLQueryItem(name: "t\(index + 1)", value: String(Int(clamped.rounded()))))
+        }
+
+        if offsetLockEnabled {
+            items.append(URLQueryItem(name: "lock", value: "1"))
+        }
+
+        if let ratios = splitRatios {
+            let col = MultiviewSplitRatios.clampRatio(ratios.columnRatio)
+            let row = MultiviewSplitRatios.clampRatio(ratios.rowRatio)
+            items.append(URLQueryItem(name: "col", value: String(format: "%.2f", locale: posixLocale, Double(col))))
+            items.append(URLQueryItem(name: "row", value: String(format: "%.2f", locale: posixLocale, Double(row))))
+        }
+
+        components.queryItems = items
+        return components.url
+    }
+
     public static func decode(
         _ url: URL,
         tier: AgentPermissionLevel = .fullControl
@@ -1099,6 +1217,7 @@ public enum MultiviewShareLinkCodec {
         let layoutMode = MultiviewLayoutMode(rawValue: rawLayout) ?? .auto
 
         var rawCandidates: [String] = []
+        var params: [String: String] = [:]
         for item in queryItems {
             let name = item.name.lowercased()
             guard let val = item.value?.trimmingCharacters(in: .whitespacesAndNewlines), !val.isEmpty else {
@@ -1108,6 +1227,8 @@ public enum MultiviewShareLinkCodec {
                 rawCandidates.append(val)
             } else if name == "urls" || name == "streams" {
                 rawCandidates.append(contentsOf: val.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) })
+            } else if params[name] == nil {
+                params[name] = val
             }
         }
 
@@ -1122,7 +1243,66 @@ public enum MultiviewShareLinkCodec {
         guard (2...MultiviewGridLayout.maxTiles).contains(validatedURLs.count) else {
             return nil
         }
-        return MultiviewSharePayload(layoutMode: layoutMode, urls: validatedURLs)
+
+        let isWatchParty = parseBool(params["wp"]) == true
+
+        let anchorEpochSeconds: Double?
+        if let rawAnchor = params["anchor"],
+           let parsedAnchor = Double(rawAnchor),
+           parsedAnchor.isFinite,
+           parsedAnchor >= 0,
+           parsedAnchor <= maxSafeEpochSeconds {
+            anchorEpochSeconds = parsedAnchor
+        } else {
+            anchorEpochSeconds = nil
+        }
+
+        var parsedSlotTimestamps: [Double?] = []
+        var hasAnySlotTimestamp = false
+        for slotNumber in 1...validatedURLs.count {
+            if let rawTime = params["t\(slotNumber)"],
+               let parsedTime = Double(rawTime),
+               parsedTime.isFinite,
+               parsedTime >= 0 {
+                let clamped = min(max(parsedTime, 0), MultiviewSharePayload.maxSlotTimestampSeconds)
+                parsedSlotTimestamps.append(clamped)
+                hasAnySlotTimestamp = true
+            } else {
+                parsedSlotTimestamps.append(nil)
+            }
+        }
+        let slotTimestamps = hasAnySlotTimestamp ? parsedSlotTimestamps : []
+
+        let offsetLockEnabled = parseBool(params["lock"]) == true
+
+        let rawCol = params["col"].flatMap(Double.init).flatMap { $0.isFinite ? CGFloat($0) : nil }
+        let rawRow = params["row"].flatMap(Double.init).flatMap { $0.isFinite ? CGFloat($0) : nil }
+        let splitRatios: MultiviewSplitRatios?
+        if rawCol != nil || rawRow != nil {
+            splitRatios = MultiviewSplitRatios(
+                columnRatio: rawCol ?? 0.50,
+                rowRatio: rawRow ?? 0.50
+            )
+        } else {
+            splitRatios = nil
+        }
+
+        return MultiviewSharePayload(
+            layoutMode: layoutMode,
+            urls: validatedURLs,
+            isWatchParty: isWatchParty,
+            anchorEpochSeconds: anchorEpochSeconds,
+            slotTimestamps: slotTimestamps,
+            offsetLockEnabled: offsetLockEnabled,
+            splitRatios: splitRatios
+        )
+    }
+
+    private static func parseBool(_ raw: String?) -> Bool? {
+        guard let raw = raw?.lowercased() else { return nil }
+        if raw == "1" || raw == "true" || raw == "yes" { return true }
+        if raw == "0" || raw == "false" || raw == "no" { return false }
+        return nil
     }
 }
 

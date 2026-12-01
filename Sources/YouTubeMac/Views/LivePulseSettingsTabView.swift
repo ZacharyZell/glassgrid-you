@@ -51,6 +51,22 @@ struct LivePulseSettingsTabView: View {
                     .font(AppFont.caption)
                     .foregroundStyle(AppleTheme.textSecondary)
 
+                Toggle(
+                    "Smart Sports Audio Auto-Focus",
+                    isOn: Binding(
+                        get: { settings.smartAudioFocusEnabled },
+                        set: { nextValue in
+                            if nextValue != settings.smartAudioFocusEnabled {
+                                _ = coordinator.toggleSmartAudioFocus()
+                            }
+                        }
+                    )
+                )
+                .disabled(!settings.livePulseEnabled)
+                Text("Automatically focuses Multiview audio on crunch-time live games with a 45s dwell lock, 90s grace after manual switches (⌘⌥1–4), and zero extra network requests.")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.textSecondary)
+
                 Picker("Spoiler Delay Buffer", selection: $settings.livePulseSpoilerDelay) {
                     ForEach(SpoilerDelayOption.allCases) { option in
                         Text(option.displayName).tag(option)

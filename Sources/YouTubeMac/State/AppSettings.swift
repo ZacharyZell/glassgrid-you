@@ -93,6 +93,8 @@ public final class AppSettings {
         static let watchQueue = "ytmac.watchQueue"
         static let watchedInboxVideoIDs = "ytmac.watchedInboxVideoIDs"
         static let videoNotesByVideoID = "ytmac.videoNotesByVideoID"
+        static let savedWorkspaces = "ytmac.savedWorkspaces"
+        static let smartAudioFocusEnabled = "ytmac.smartAudioFocusEnabled"
     }
 
     @ObservationIgnored
@@ -474,6 +476,19 @@ public final class AppSettings {
         }
     }
 
+    public var savedWorkspaces: [WindowWorkspace] {
+        didSet {
+            let capped = Array(savedWorkspaces.prefix(WindowWorkspaceCodec.maxWorkspaces))
+            if capped != savedWorkspaces {
+                savedWorkspaces = capped
+                return
+            }
+            guard savedWorkspaces != oldValue else { return }
+            saveWorkspaces()
+            onShortcutsParametersDidChange?()
+        }
+    }
+
     public var multiviewQualityCeiling: MultiviewQualityCeiling {
         didSet {
             guard multiviewQualityCeiling != oldValue else { return }
@@ -666,6 +681,9 @@ public final class AppSettings {
         didSet {
             guard livePulseEnabled != oldValue else { return }
             defaults.set(livePulseEnabled, forKey: Keys.livePulseEnabled)
+            if !livePulseEnabled && smartAudioFocusEnabled {
+                smartAudioFocusEnabled = false
+            }
             onLivePulseSettingsDidChange?()
         }
     }
@@ -825,6 +843,14 @@ public final class AppSettings {
         didSet {
             guard livePulseMaskScores != oldValue else { return }
             defaults.set(livePulseMaskScores, forKey: Keys.livePulseMaskScores)
+            onLivePulseSettingsDidChange?()
+        }
+    }
+
+    public var smartAudioFocusEnabled: Bool {
+        didSet {
+            guard smartAudioFocusEnabled != oldValue else { return }
+            defaults.set(smartAudioFocusEnabled, forKey: Keys.smartAudioFocusEnabled)
             onLivePulseSettingsDidChange?()
         }
     }
@@ -1165,7 +1191,14 @@ public final class AppSettings {
             self.savedMultiviewPresets = []
         }
 
-        self.livePulseEnabled = defaults.object(forKey: Keys.livePulseEnabled) as? Bool ?? false
+        if let data = defaults.data(forKey: Keys.savedWorkspaces) {
+            self.savedWorkspaces = WindowWorkspaceCodec.decodeWorkspaces(from: data, tier: .fullControl)
+        } else {
+            self.savedWorkspaces = []
+        }
+
+        let isLivePulseEnabled = defaults.object(forKey: Keys.livePulseEnabled) as? Bool ?? false
+        self.livePulseEnabled = isLivePulseEnabled
         self.livePulseShowTicker = defaults.object(forKey: Keys.livePulseShowTicker) as? Bool ?? false
         self.livePulseShowDrawer = defaults.object(forKey: Keys.livePulseShowDrawer) as? Bool ?? false
 
@@ -1212,6 +1245,8 @@ public final class AppSettings {
         self.rydEnabled = defaults.object(forKey: Keys.rydEnabled) as? Bool ?? false
         self.videoAspectFillEnabled = defaults.object(forKey: Keys.videoAspectFillEnabled) as? Bool ?? false
         self.livePulseMaskScores = defaults.object(forKey: Keys.livePulseMaskScores) as? Bool ?? false
+        let storedSmartAudioFocus = defaults.object(forKey: Keys.smartAudioFocusEnabled) as? Bool ?? false
+        self.smartAudioFocusEnabled = isLivePulseEnabled ? storedSmartAudioFocus : false
         self.channelInboxHideWatched = defaults.object(forKey: Keys.channelInboxHideWatched) as? Bool ?? false
 
         if let data = defaults.data(forKey: Keys.channelInboxFilter),
@@ -1405,6 +1440,12 @@ public final class AppSettings {
     private func saveMultiviewPresets() {
         if let data = try? JSONEncoder().encode(savedMultiviewPresets) {
             defaults.set(data, forKey: Keys.savedMultiviewPresets)
+        }
+    }
+
+    private func saveWorkspaces() {
+        if let data = WindowWorkspaceCodec.encodeWorkspaces(savedWorkspaces) {
+            defaults.set(data, forKey: Keys.savedWorkspaces)
         }
     }
 

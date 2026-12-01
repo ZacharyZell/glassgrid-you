@@ -71,7 +71,7 @@ public struct AgentResourceDefinition: Sendable {
     }
 }
 
-/// Single source of truth for all 37 GlassGrid You MCP tools and 5 read-only resources.
+/// Single source of truth for all 42 GlassGrid You MCP tools and 5 read-only resources.
 public enum AgentToolCatalog {
     public static let resources: [AgentResourceDefinition] = [
         AgentResourceDefinition(
@@ -147,7 +147,7 @@ public enum AgentToolCatalog {
         ),
         AgentToolDefinition(
             name: "list_library",
-            description: "List enabled streaming services, saved Multiview presets, pins, folders, Continue Watching items, and connected displays.",
+            description: "List enabled streaming services, saved Multiview presets, saved workspaces, pins, folders, Continue Watching items, and connected displays.",
             requiredTier: .readOnly,
             inputSchema: schema(properties: [
                 "include": .object([
@@ -157,6 +157,7 @@ public enum AgentToolCatalog {
                         "enum": .array([
                             .string("services"),
                             .string("presets"),
+                            .string("workspaces"),
                             .string("pins"),
                             .string("folders"),
                             .string("continue_watching"),
@@ -616,6 +617,58 @@ public enum AgentToolCatalog {
                 ],
                 required: ["action"]
             )
+        ),
+
+        // 38-42: v1.6.0 Multi-Display Workspaces, Smart Audio Auto-Focus & Watch-Party Sync Links
+        AgentToolDefinition(
+            name: "list_workspaces",
+            description: "List saved multi-display Sports Wall workspaces with display targets, window counts, and stream URLs.",
+            requiredTier: .readOnly,
+            inputSchema: schema(properties: [:]),
+            readOnlyHint: true,
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "save_workspace",
+            description: "Save the current multi-display window and Multiview arrangement as a reusable Sports Wall workspace.",
+            requiredTier: .fullControl,
+            inputSchema: schema(
+                properties: [
+                    "name": strProp("Workspace name (1..80 characters)."),
+                    "overwrite": boolProp("Overwrite an existing workspace with the same name (default true).")
+                ],
+                required: ["name"]
+            ),
+            readOnlyHint: false,
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "launch_workspace",
+            description: "Restore a saved multi-display Sports Wall workspace by id or name across connected displays.",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "id": strProp("Saved workspace UUID string."),
+                "name": strProp("Case-insensitive saved workspace name.")
+            ])
+        ),
+        AgentToolDefinition(
+            name: "set_smart_audio_focus",
+            description: "Enable, disable, or toggle opt-in Smart Live-Sports Audio Auto-Focus (requires Live Pulse enabled).",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "enabled": boolProp("Target Smart Audio Auto-Focus state (omit to toggle).")
+            ]),
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "share_multiview_watch_party",
+            description: "Build a shareable glassgridyou://multiview Watch-Party Sync Link capturing stream URLs, layout, split ratios, timestamps, and anchor time.",
+            requiredTier: .readOnly,
+            inputSchema: schema(properties: [
+                "window_id": strProp("Optional target window UUID string.")
+            ]),
+            readOnlyHint: true,
+            idempotentHint: true
         )
     ]
 

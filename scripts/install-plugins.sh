@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PLUGIN_VERSION="${PLUGIN_VERSION:-1.5.1}"
+PLUGIN_VERSION="${PLUGIN_VERSION:-1.6.0}"
 GLASSGRID_APP_PATH="${GLASSGRID_APP_PATH:-/Applications/GlassGrid You.app}"
 GLASSGRID_CLI_BIN="$GLASSGRID_APP_PATH/Contents/MacOS/glassgrid"
 

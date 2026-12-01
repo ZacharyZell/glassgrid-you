@@ -9,6 +9,8 @@ public enum WindowLaunchRequest: Sendable {
     case standard
     case url(URL, TabRoutingMode)
     case multiviewPreset(MultiviewPreset)
+    case workspaceWindow(WorkspaceWindowSnapshot, targetFrame: CGRect)
+    case multiviewSharePayload(MultiviewSharePayload)
 }
 
 /// App-wide multi-window coordinator owning shared singletons (`AppSettings`, `SystemPlaybackGuard`,
@@ -162,6 +164,10 @@ public final class AppCoordinator {
 
     public var hasMultipleWindows: Bool {
         windowOrder.count > 1
+    }
+
+    public var hasActiveMultiviewWindow: Bool {
+        openWindows.contains(where: \.isMultiviewActive)
     }
 
     public var hasAnyWindowInLiveFullscreen: Bool {
@@ -441,12 +447,7 @@ public final class AppCoordinator {
             target.launchMultiviewSharePayload(payload)
             target.focusMainWindow()
         } else {
-            let preset = MultiviewPreset(
-                name: "Shared Multiview",
-                urlStrings: payload.urls.map(\.absoluteString),
-                layoutMode: payload.layoutMode
-            )
-            launchPresetInNewWindow(preset)
+            openNewWindow(request: .multiviewSharePayload(payload))
         }
     }
 
@@ -658,6 +659,259 @@ public final class AppCoordinator {
         }
         if let fallback = URL(string: "x-apple.systempreferences:com.apple.preference.displays") {
             NSWorkspace.shared.open(fallback)
+        }
+    }
+
+    // MARK: - Multi-Display Sports Wall Workspaces & Smart Audio Focus
+
+    @discardableResult
+    public func saveCurrentWorkspace(named rawName: String, overwrite: Bool = true) -> WindowWorkspace? {
+        let sanitizedName = WindowWorkspaceCodec.sanitizeName(rawName)
+        guard !sanitizedName.isEmpty else { return nil }
+
+        refreshConnectedDisplays()
+        var snapshots: [WorkspaceWindowSnapshot] = []
+        snapshots.reserveCapacity(min(openWindows.count, WindowWorkspaceCodec.maxWindowsPerWorkspace))
+
+        for controller in openWindows.prefix(WindowWorkspaceCodec.maxWindowsPerWorkspace) {
+            let rawURLs: [String]
+            if controller.isMultiviewActive {
+                rawURLs = controller.multiviewTabs.map { ($0.pendingLazyURL ?? $0.url).absoluteString }
+            } else if controller.tabs.count <= WindowWorkspaceCodec.maxURLsPerWindow {
+                rawURLs = controller.tabs.map { ($0.pendingLazyURL ?? $0.url).absoluteString }
+            } else {
+                var ordered: [BrowserTab] = []
+                if let selected = controller.selectedTab {
+                    ordered.append(selected)
+                }
+                for tab in controller.tabs where !ordered.contains(where: { $0.id == tab.id }) {
+                    ordered.append(tab)
+                    if ordered.count >= WindowWorkspaceCodec.maxURLsPerWindow {
+                        break
+                    }
+                }
+                rawURLs = ordered.map { ($0.pendingLazyURL ?? $0.url).absoluteString }
+            }
+
+            let validURLs = WindowWorkspaceCodec.validatedURLStrings(rawURLs, tier: .fullControl)
+            guard !validURLs.isEmpty else { continue }
+
+            let window = controller.mainWindow
+            let screen = window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+            let resolvedDisplayID = screen.flatMap(Self.displayID(for:))
+            let matchedDisplay = resolvedDisplayID.flatMap { id in
+                connectedDisplays.first(where: { $0.id == id })
+            } ?? connectedDisplays.first(where: \.isPrimary) ?? connectedDisplays.first
+            let displayID = resolvedDisplayID ?? matchedDisplay?.id ?? 0
+            let displayName = matchedDisplay?.name ?? screen?.localizedName ?? "Display"
+            let displayIndex = matchedDisplay.flatMap { desc in
+                connectedDisplays.firstIndex(where: { $0.id == desc.id })
+            } ?? 0
+            let isPrimary = matchedDisplay?.isPrimary ?? (displayIndex == 0)
+            let visibleFrame = matchedDisplay?.visibleFrame
+                ?? screen?.visibleFrame
+                ?? window?.frame
+                ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
+            let windowFrame = window?.frame ?? visibleFrame
+            let normalizedFrame = WorkspaceNormalizedRect.from(windowFrame: windowFrame, in: visibleFrame)
+            let isMaximized = abs(windowFrame.minX - visibleFrame.minX) <= 4
+                && abs(windowFrame.minY - visibleFrame.minY) <= 4
+                && abs(windowFrame.width - visibleFrame.width) <= 4
+                && abs(windowFrame.height - visibleFrame.height) <= 4
+
+            let isMultiview = controller.isMultiviewActive && validURLs.count >= 2
+            let activeAudioSlot: Int? = isMultiview
+                ? controller.multiviewAudioTabID.flatMap { id in controller.multiviewTabIDs.firstIndex(of: id) }
+                : nil
+
+            snapshots.append(
+                WorkspaceWindowSnapshot(
+                    displayID: displayID,
+                    displayName: displayName,
+                    displayIndex: displayIndex,
+                    isPrimaryDisplay: isPrimary,
+                    normalizedFrame: normalizedFrame,
+                    maximizeOnDisplay: isMaximized,
+                    urlStrings: validURLs,
+                    isMultiview: isMultiview,
+                    layoutMode: isMultiview ? controller.multiviewLayoutMode : .auto,
+                    splitRatios: isMultiview ? controller.multiviewSplitRatios : nil,
+                    activeAudioSlot: activeAudioSlot
+                )
+            )
+        }
+
+        guard !snapshots.isEmpty else { return nil }
+
+        let now = Date()
+        var workspaces = settings.savedWorkspaces
+        let saved: WindowWorkspace
+
+        if let existingIdx = workspaces.firstIndex(where: { $0.name.caseInsensitiveCompare(sanitizedName) == .orderedSame }) {
+            guard overwrite else { return nil }
+            let existing = workspaces[existingIdx]
+            saved = WindowWorkspace(
+                id: existing.id,
+                name: sanitizedName,
+                createdAt: existing.createdAt,
+                updatedAt: now,
+                windows: snapshots
+            )
+            workspaces[existingIdx] = saved
+        } else {
+            saved = WindowWorkspace(
+                name: sanitizedName,
+                createdAt: now,
+                updatedAt: now,
+                windows: snapshots
+            )
+            workspaces.append(saved)
+            if workspaces.count > WindowWorkspaceCodec.maxWorkspaces {
+                workspaces.removeFirst(workspaces.count - WindowWorkspaceCodec.maxWorkspaces)
+            }
+        }
+
+        settings.savedWorkspaces = workspaces
+        commandTarget?.showHUD(icon: "rectangle.3.group.fill", message: "Saved \"\(saved.name)\"")
+        return saved
+    }
+
+    public func promptSaveCurrentWorkspace() {
+        let alert = NSAlert()
+        alert.messageText = "Save Sports Wall Workspace"
+        alert.informativeText = "Save all open windows, monitor placements, and Multiview grids as a reusable workspace."
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+
+        let input = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        input.placeholderString = "e.g. Sunday RedZone Wall"
+        let winCount = openWindows.count
+        input.stringValue = winCount > 1 ? "Sports Wall (\(winCount) Windows)" : "Sports Wall"
+        alert.accessoryView = input
+        alert.window.initialFirstResponder = input
+
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        let name = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Workspace Name Cannot Be Empty")
+            return
+        }
+        if saveCurrentWorkspace(named: name, overwrite: true) == nil {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Unable to Save Workspace")
+        }
+    }
+
+    @discardableResult
+    public func launchWorkspace(id: UUID) -> Bool {
+        guard let workspace = settings.savedWorkspaces.first(where: { $0.id == id }) else {
+            return false
+        }
+        return applyWorkspace(workspace)
+    }
+
+    @discardableResult
+    public func launchWorkspace(named rawName: String) -> Bool {
+        let sanitized = WindowWorkspaceCodec.sanitizeName(rawName)
+        guard !sanitized.isEmpty else { return false }
+        guard let workspace = settings.savedWorkspaces.first(where: {
+            $0.name.caseInsensitiveCompare(sanitized) == .orderedSame
+        }) else {
+            return false
+        }
+        return applyWorkspace(workspace)
+    }
+
+    private func applyWorkspace(_ workspace: WindowWorkspace) -> Bool {
+        guard !hasAnyWindowInLiveFullscreen,
+              !floatingMiniPlayer.hasLiveFullscreenTab,
+              !openWindows.contains(where: {
+                  $0.mainWindow?.styleMask.contains(.fullScreen) == true || $0.isWindowInNativeFullScreen
+              }) else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before switching workspaces")
+            return false
+        }
+
+        for controller in openWindows where controller.isMiniPlayer {
+            controller.dockMiniPlayer(selectTab: false, focusMain: false)
+        }
+        guard !openWindows.contains(where: \.isMiniPlayer) else {
+            return false
+        }
+
+        refreshConnectedDisplays()
+        let placements = WorkspaceDisplayMatcher.resolvePlacements(for: workspace, displays: connectedDisplays)
+        guard !placements.isEmpty else { return false }
+
+        let existingControllers = openWindows
+        for (index, placement) in placements.enumerated() {
+            if index < existingControllers.count {
+                let controller = existingControllers[index]
+                if let window = controller.mainWindow, !window.styleMask.contains(.fullScreen) {
+                    window.setFrame(placement.targetFrame, display: true, animate: true)
+                    window.orderFront(nil)
+                }
+                controller.applyWorkspaceSnapshot(placement.snapshot)
+            } else {
+                openNewWindow(request: .workspaceWindow(placement.snapshot, targetFrame: placement.targetFrame))
+            }
+        }
+
+        if let first = existingControllers.first {
+            first.focusMainWindow()
+        }
+        commandTarget?.showHUD(icon: "rectangle.3.group.fill", message: "Launched \"\(workspace.name)\"")
+        return true
+    }
+
+    public func deleteWorkspace(id: UUID) {
+        let previousCount = settings.savedWorkspaces.count
+        settings.savedWorkspaces.removeAll { $0.id == id }
+        if settings.savedWorkspaces.count < previousCount {
+            commandTarget?.showHUD(icon: "trash", message: "Deleted Workspace")
+        }
+    }
+
+    public func renameWorkspace(id: UUID, to newName: String) {
+        let sanitized = WindowWorkspaceCodec.sanitizeName(newName)
+        guard !sanitized.isEmpty,
+              let idx = settings.savedWorkspaces.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        settings.savedWorkspaces[idx] = settings.savedWorkspaces[idx].renamed(to: sanitized)
+        commandTarget?.showHUD(icon: "pencil", message: "Renamed Workspace")
+    }
+
+    @discardableResult
+    public func toggleSmartAudioFocus() -> Bool {
+        setSmartAudioFocusEnabled(!settings.smartAudioFocusEnabled)
+    }
+
+    @discardableResult
+    public func setSmartAudioFocusEnabled(_ enabled: Bool) -> Bool {
+        if enabled && !settings.livePulseEnabled {
+            settings.smartAudioFocusEnabled = false
+            commandTarget?.showHUD(icon: "waveform.badge.magnifyingglass", message: "Enable Live Pulse in Settings first")
+            return false
+        }
+        settings.smartAudioFocusEnabled = enabled
+        livePulseStore.reconcileLifecycle()
+        if enabled {
+            evaluateSmartAudioFocus(snapshot: livePulseStore.snapshot)
+        }
+        commandTarget?.showHUD(
+            icon: enabled ? "waveform.badge.magnifyingglass" : "waveform",
+            message: enabled ? "Smart Audio Auto-Focus On" : "Smart Audio Auto-Focus Off"
+        )
+        return settings.smartAudioFocusEnabled
+    }
+
+    public func evaluateSmartAudioFocus(snapshot: LivePulseSnapshot) {
+        guard settings.livePulseEnabled, settings.smartAudioFocusEnabled else { return }
+        for controller in openWindows where controller.isMultiviewActive {
+            controller.evaluateSmartAudioFocus(snapshot: snapshot)
         }
     }
 

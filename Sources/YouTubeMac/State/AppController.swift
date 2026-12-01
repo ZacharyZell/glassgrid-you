@@ -55,6 +55,8 @@ public final class AppController {
     public var stalledMultiviewTabIDs: Set<UUID> = []
     public var multiviewSyncOffsetsByTabID: [UUID: Double] = [:]
     public var multiviewOffsetLockEnabled: Bool = false
+    public var isMultiviewMutedAll: Bool = false
+    public var lastSmartAudioReason: String? = nil
     public var channelInboxEntries: [ChannelInboxEntry] = []
     public var isLoadingChannelInbox: Bool = false
     public var currentTranscript: YouTubeTranscript? = nil
@@ -129,6 +131,24 @@ public final class AppController {
 
     @ObservationIgnored
     private var lastMultiviewAudioSwitchAt: Date = .distantPast
+
+    @ObservationIgnored
+    private var lastManualAudioOverrideAt: Date?
+
+    @ObservationIgnored
+    private var lastSmartAudioSwitchAt: Date?
+
+    @ObservationIgnored
+    private var pendingWorkspaceTargetFrame: CGRect?
+
+    private struct PendingWatchPartySeek {
+        let payload: MultiviewSharePayload
+        let slotIndex: Int
+        let expiresAt: Date
+    }
+
+    @ObservationIgnored
+    private var pendingWatchPartySeeks: [UUID: PendingWatchPartySeek] = [:]
 
     @ObservationIgnored
     private var multiviewVolumeDispatchTasks: [UUID: Task<Void, Never>] = [:]
@@ -271,6 +291,8 @@ public final class AppController {
         let initialSelectedTab: BrowserTab
         let initialSelectedURL: URL
         var presetToLaunch: MultiviewPreset?
+        var workspaceToApply: WorkspaceWindowSnapshot?
+        var sharePayloadToLaunch: MultiviewSharePayload?
 
         switch launchRequest {
         case .url(let targetURL, let routingMode):
@@ -290,6 +312,23 @@ public final class AppController {
             initialSelectedTab = fallbackTab
             initialSelectedURL = fallbackURL
             presetToLaunch = preset
+
+        case .workspaceWindow(let snapshot, let targetFrame):
+            self.pendingWorkspaceTargetFrame = targetFrame
+            let fallbackURL = resolvedSettings.startupDestination.url
+            let fallbackTab = makeTab(url: fallbackURL, deferInitialLoad: true)
+            self.tabs = [fallbackTab]
+            initialSelectedTab = fallbackTab
+            initialSelectedURL = fallbackURL
+            workspaceToApply = snapshot
+
+        case .multiviewSharePayload(let payload):
+            let fallbackURL = resolvedSettings.startupDestination.url
+            let fallbackTab = makeTab(url: fallbackURL, deferInitialLoad: true)
+            self.tabs = [fallbackTab]
+            initialSelectedTab = fallbackTab
+            initialSelectedURL = fallbackURL
+            sharePayloadToLaunch = payload
 
         case .standard:
             if isPrimaryWindow,
@@ -339,6 +378,45 @@ public final class AppController {
                 guard let self, !self.isWindowTornDown else { return }
                 let placeholderTab = self.tabs.first
                 self.launchMultiviewPreset(preset)
+                if let placeholderTab,
+                   self.tabs.count > 1,
+                   !self.multiviewTabIDs.contains(placeholderTab.id) {
+                    self.closeTab(id: placeholderTab.id)
+                }
+            }
+            if let pendingSync {
+                Task { @MainActor in
+                    await pendingSync.value
+                    launchBlock()
+                }
+            } else {
+                launchBlock()
+            }
+        } else if let workspace = workspaceToApply {
+            let launchBlock: @MainActor () -> Void = { [weak self] in
+                guard let self, !self.isWindowTornDown else { return }
+                let placeholderTab = self.tabs.first
+                self.applyWorkspaceSnapshot(workspace)
+                if let placeholderTab,
+                   self.tabs.count > 1,
+                   !self.multiviewTabIDs.contains(placeholderTab.id),
+                   placeholderTab.id != self.selectedTabID {
+                    self.closeTab(id: placeholderTab.id)
+                }
+            }
+            if let pendingSync {
+                Task { @MainActor in
+                    await pendingSync.value
+                    launchBlock()
+                }
+            } else {
+                launchBlock()
+            }
+        } else if let sharePayload = sharePayloadToLaunch {
+            let launchBlock: @MainActor () -> Void = { [weak self] in
+                guard let self, !self.isWindowTornDown else { return }
+                let placeholderTab = self.tabs.first
+                self.launchMultiviewSharePayload(sharePayload)
                 if let placeholderTab,
                    self.tabs.count > 1,
                    !self.multiviewTabIDs.contains(placeholderTab.id) {
@@ -648,6 +726,7 @@ public final class AppController {
         rydFetchTasks.removeValue(forKey: id)
         lastVideoEndedByTabID.removeValue(forKey: id)
         multiviewSyncOffsetsByTabID.removeValue(forKey: id)
+        pendingWatchPartySeeks.removeValue(forKey: id)
         signInCheckTasks[id]?.cancel()
         signInCheckTasks.removeValue(forKey: id)
         signInCheckServiceIDs.removeValue(forKey: id)
@@ -1495,6 +1574,10 @@ public final class AppController {
 
         cancelAllMultiviewVolumeDispatchTasks()
         multiviewCustomVolumes.removeAll()
+        isMultiviewMutedAll = false
+        lastManualAudioOverrideAt = nil
+        lastSmartAudioSwitchAt = nil
+        lastSmartAudioReason = nil
         multiviewTabIDs = next.tabIDs
         multiviewAudioTabID = next.audioTabID
         soloMultiviewTabID = nil
@@ -1518,6 +1601,7 @@ public final class AppController {
         showHUD(icon: "square.grid.2x2.fill", message: "Multiview · \(multiviewTabIDs.count) Streams")
         syncLivePulseStreamSignals()
         reconcileMultiviewSyncWatchdog()
+        coordinator?.livePulseStore.reconcileLifecycle()
         coordinator?.refreshNotchMediaHUD()
     }
 
@@ -1540,8 +1624,13 @@ public final class AppController {
 
         let previousTileIDs = multiviewTabIDs
         resetMultiviewSyncAndStallState()
+        pendingWatchPartySeeks.removeAll()
         cancelAllMultiviewVolumeDispatchTasks()
         multiviewCustomVolumes.removeAll()
+        isMultiviewMutedAll = false
+        lastManualAudioOverrideAt = nil
+        lastSmartAudioSwitchAt = nil
+        lastSmartAudioReason = nil
         multiviewTabIDs = []
         multiviewAudioTabID = nil
         soloMultiviewTabID = nil
@@ -1575,6 +1664,7 @@ public final class AppController {
             showHUD(icon: "rectangle.fill", message: "Single View")
         }
         syncLivePulseStreamSignals()
+        coordinator?.livePulseStore.reconcileLifecycle()
         coordinator?.refreshNotchMediaHUD()
     }
 
@@ -1850,6 +1940,9 @@ public final class AppController {
         let next = MultiviewReducer.toggleSolo(targetID, in: multiviewState)
         soloMultiviewTabID = next.soloTabID
         multiviewAudioTabID = next.audioTabID
+        if next.soloTabID != nil {
+            isMultiviewMutedAll = false
+        }
         if let soloID = next.soloTabID {
             selectedTabID = soloID
             syncOmniboxToSelectedTab()
@@ -2109,8 +2202,50 @@ public final class AppController {
         return shareURL
     }
 
+    public func buildWatchPartySyncURL(nowEpoch: Double = Date().timeIntervalSince1970) -> URL? {
+        let sourceTabs: [BrowserTab] = isMultiviewActive
+            ? multiviewTabs
+            : Array(tabs.prefix(MultiviewGridLayout.maxTiles))
+        let candidateURLs = sourceTabs.map { ($0.pendingLazyURL ?? $0.url).absoluteString }
+        let slotTimestamps: [Double?] = sourceTabs.map { tab in
+            let activeURL = tab.pendingLazyURL ?? tab.url
+            guard tab.mediaStatus.hasVideo,
+                  MultiviewGridLayout.shouldMaskWebViewLayer(for: activeURL),
+                  tab.timeline.duration.isFinite,
+                  tab.timeline.duration > 0,
+                  tab.timeline.currentTime.isFinite,
+                  tab.timeline.currentTime >= 0 else {
+                return nil
+            }
+            return tab.timeline.currentTime
+        }
+        return MultiviewShareLinkCodec.encodeWatchParty(
+            urlStrings: candidateURLs,
+            layoutMode: multiviewLayoutMode,
+            anchorEpochSeconds: nowEpoch,
+            slotTimestamps: slotTimestamps,
+            offsetLockEnabled: isMultiviewActive ? multiviewOffsetLockEnabled : false,
+            splitRatios: isMultiviewActive ? multiviewSplitRatios : nil
+        )
+    }
+
+    @discardableResult
+    public func copyWatchPartySyncLink() -> URL? {
+        guard let shareURL = buildWatchPartySyncURL() else {
+            showHUD(icon: "exclamationmark.triangle", message: "Open 2–4 Streams to Share Watch Party")
+            return nil
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(shareURL.absoluteString, forType: .string)
+        showHUD(icon: "person.2.wave.2", message: "Watch-Party Sync Link Copied")
+        return shareURL
+    }
+
     public func launchMultiviewSharePayload(_ payload: MultiviewSharePayload) {
-        guard !hasLiveFullscreenTab else { return }
+        guard !hasLiveFullscreenTab, !floatingMiniPlayer.hasLiveFullscreenTab else { return }
+        pendingWatchPartySeeks.removeAll()
+
         var usedTabIDs = Set<UUID>()
         var targetTabIDs: [UUID] = []
         targetTabIDs.reserveCapacity(payload.urls.count)
@@ -2145,8 +2280,162 @@ public final class AppController {
 
         guard targetTabIDs.count >= 2 else { return }
         multiviewLayoutMode = payload.layoutMode
+        multiviewSplitRatios = payload.splitRatios ?? .default
         soloMultiviewTabID = nil
         enterMultiview(with: targetTabIDs)
+
+        multiviewOffsetLockEnabled = payload.offsetLockEnabled
+        if payload.offsetLockEnabled {
+            var seededOffsets: [UUID: Double] = [:]
+            let baseTime = payload.slotTimestamps.first(where: { $0 != nil }) ?? nil
+            for (slotIndex, tabID) in targetTabIDs.enumerated() {
+                if let baseTime,
+                   payload.slotTimestamps.indices.contains(slotIndex),
+                   let slotTime = payload.slotTimestamps[slotIndex] {
+                    seededOffsets[tabID] = MultiviewWatchAlongSync.clampOffset(slotTime - baseTime)
+                } else {
+                    seededOffsets[tabID] = 0
+                }
+            }
+            multiviewSyncOffsetsByTabID = seededOffsets
+        } else {
+            multiviewSyncOffsetsByTabID.removeAll()
+        }
+
+        let now = Date()
+        let nowEpoch = now.timeIntervalSince1970
+        let expiresAt = now.addingTimeInterval(25.0)
+        for (slotIndex, tabID) in targetTabIDs.enumerated() {
+            if payload.targetMediaTime(slotIndex: slotIndex, nowEpoch: nowEpoch) != nil {
+                pendingWatchPartySeeks[tabID] = PendingWatchPartySeek(
+                    payload: payload,
+                    slotIndex: slotIndex,
+                    expiresAt: expiresAt
+                )
+                attemptPendingWatchPartySeekIfReady(for: tabID)
+            }
+        }
+
+        if payload.isWatchParty {
+            showHUD(icon: "person.2.wave.2", message: "Watch Party · \(targetTabIDs.count) Streams")
+        }
+        scheduleSessionSave()
+    }
+
+    private func attemptPendingWatchPartySeekIfReady(for tabID: UUID) {
+        guard let pending = pendingWatchPartySeeks[tabID] else { return }
+        let now = Date()
+        guard now <= pending.expiresAt else {
+            pendingWatchPartySeeks.removeValue(forKey: tabID)
+            return
+        }
+        guard let tab = tabs.first(where: { $0.id == tabID }) else {
+            pendingWatchPartySeeks.removeValue(forKey: tabID)
+            return
+        }
+        let activeURL = tab.webView.url ?? tab.url
+        guard !hasLiveFullscreenTab,
+              !tab.isInFullscreen,
+              tab.webView.fullscreenState == .notInFullscreen,
+              MultiviewGridLayout.shouldMaskWebViewLayer(for: activeURL) else {
+            pendingWatchPartySeeks.removeValue(forKey: tabID)
+            return
+        }
+        guard tab.mediaStatus.hasVideo,
+              tab.timeline.duration.isFinite,
+              tab.timeline.duration > 0 else {
+            return
+        }
+
+        // Extract & remove BEFORE calling tab.seekTo(seconds:) to prevent JS feedback loops.
+        guard let seekEntry = pendingWatchPartySeeks.removeValue(forKey: tabID),
+              let targetSeconds = seekEntry.payload.targetMediaTime(
+                slotIndex: seekEntry.slotIndex,
+                nowEpoch: now.timeIntervalSince1970
+              ) else {
+            return
+        }
+
+        let clampedTarget = min(max(targetSeconds, 0), tab.timeline.duration)
+        tab.timeline.update(currentTime: clampedTarget, duration: tab.timeline.duration)
+        tab.seekTo(seconds: clampedTarget)
+        if seekEntry.payload.isWatchParty {
+            showHUD(icon: "person.2.wave.2", message: "Synced Tile \(seekEntry.slotIndex + 1) to Watch Party")
+        }
+    }
+
+    public func applyWorkspaceSnapshot(_ snapshot: WorkspaceWindowSnapshot) {
+        guard !hasLiveFullscreenTab,
+              !floatingMiniPlayer.hasLiveFullscreenTab,
+              mainWindow?.styleMask.contains(.fullScreen) != true else {
+            return
+        }
+
+        if isMiniPlayer {
+            dockMiniPlayer(selectTab: false, focusMain: false)
+        }
+
+        let validURLs: [URL] = WindowWorkspaceCodec
+            .validatedURLStrings(snapshot.urlStrings, tier: .fullControl)
+            .compactMap(URL.init(string:))
+        guard !validURLs.isEmpty else { return }
+
+        var usedTabIDs = Set<UUID>()
+        var targetTabIDs: [UUID] = []
+        targetTabIDs.reserveCapacity(validURLs.count)
+
+        for entryURL in validURLs {
+            let mode = YouTubeURLRouter.preferredRoutingMode(for: entryURL)
+            if let existing = tabs.first(where: {
+                !usedTabIDs.contains($0.id)
+                    && $0.routingMode == mode
+                    && ($0.pendingLazyURL ?? $0.url).absoluteString == entryURL.absoluteString
+            }) {
+                usedTabIDs.insert(existing.id)
+                ensureTabLoaded(existing)
+                targetTabIDs.append(existing.id)
+            } else {
+                let pendingSync = initialThemeCookieSyncTask
+                let newTab = makeTab(url: entryURL, routingMode: mode, deferInitialLoad: pendingSync != nil)
+                tabs.append(newTab)
+                if let pendingSync {
+                    Task { @MainActor [weak newTab] in
+                        await pendingSync.value
+                        newTab?.load(entryURL)
+                    }
+                }
+                refreshSponsorSegmentsIfNeeded(for: newTab, url: entryURL)
+                refreshRYDStatsIfNeeded(for: newTab, url: entryURL)
+                refreshDeArrowTitleIfNeeded(for: newTab, url: entryURL)
+                usedTabIDs.insert(newTab.id)
+                targetTabIDs.append(newTab.id)
+            }
+        }
+
+        guard !targetTabIDs.isEmpty else { return }
+
+        if snapshot.isMultiview && targetTabIDs.count >= 2 {
+            multiviewLayoutMode = snapshot.layoutMode
+            multiviewSplitRatios = snapshot.splitRatios ?? .default
+            soloMultiviewTabID = nil
+            enterMultiview(with: targetTabIDs)
+            if let audioSlot = snapshot.activeAudioSlot,
+               multiviewTabIDs.indices.contains(audioSlot) {
+                let targetAudioID = multiviewTabIDs[audioSlot]
+                multiviewAudioTabID = targetAudioID
+                selectedTabID = targetAudioID
+                syncOmniboxToSelectedTab()
+                applyMultiviewAudioFocus(unmuteAudioTab: true)
+            }
+        } else {
+            if isMultiviewActive {
+                exitMultiview(focusTabID: targetTabIDs.first, showFeedback: false)
+            }
+            if let firstID = targetTabIDs.first {
+                selectTab(id: firstID)
+            }
+        }
+
         scheduleSessionSave()
     }
 
@@ -2503,6 +2792,7 @@ public final class AppController {
             refreshDeArrowTitleIfNeeded(for: tab, url: url)
             refreshRYDStatsIfNeeded(for: tab, url: url)
         }
+        attemptPendingWatchPartySeekIfReady(for: tabID)
         scheduleSignInCompletionCheck(for: tabID, url: url, requireAuthFlowForNonPrime: false)
         syncLivePulseStreamSignals()
         coordinator?.refreshNotchMediaHUD()
@@ -2618,6 +2908,8 @@ public final class AppController {
 
     public func promoteMultiviewTileToPrimary(id: UUID) {
         guard isMultiviewActive, multiviewTabIDs.contains(id) else { return }
+        lastManualAudioOverrideAt = Date()
+        isMultiviewMutedAll = false
         let next = MultiviewReducer.promoteToPrimary(id, in: multiviewState, transferAudio: true)
         multiviewTabIDs = next.tabIDs
         multiviewAudioTabID = next.audioTabID
@@ -2663,6 +2955,10 @@ public final class AppController {
             return
         }
         let clamped = MultiviewAudioMixer.clampVolume(volumePercent)
+        lastManualAudioOverrideAt = Date()
+        if clamped > 0 {
+            isMultiviewMutedAll = false
+        }
         guard multiviewCustomVolumes[tabID] != clamped else { return }
 
         multiviewCustomVolumes[tabID] = clamped
@@ -2691,6 +2987,7 @@ public final class AppController {
     public func resetMultiviewMixer(showFeedback: Bool = true) {
         cancelAllMultiviewVolumeDispatchTasks()
         multiviewCustomVolumes.removeAll()
+        isMultiviewMutedAll = false
         if isMultiviewActive {
             applyMultiviewAudioFocus(unmuteAudioTab: true)
         }
@@ -2709,6 +3006,8 @@ public final class AppController {
 
     public func focusMultiviewAudio(tabID: UUID, showFeedback: Bool = true) {
         guard isMultiviewActive, multiviewTabIDs.contains(tabID) else { return }
+        lastManualAudioOverrideAt = Date()
+        isMultiviewMutedAll = false
         if multiviewCustomVolumes[tabID] == 0 {
             multiviewVolumeDispatchTasks[tabID]?.cancel()
             multiviewVolumeDispatchTasks.removeValue(forKey: tabID)
@@ -2744,12 +3043,75 @@ public final class AppController {
         guard isMultiviewActive else { return }
         cancelAllMultiviewVolumeDispatchTasks()
         multiviewCustomVolumes.removeAll()
+        isMultiviewMutedAll = true
+        lastManualAudioOverrideAt = Date()
         lastMultiviewAudioSwitchAt = Date()
         for tab in multiviewTabs {
             tab.setAudioLevel(muted: true, volumePercent: 100)
         }
         syncFloatingMultiviewGrid()
         showHUD(icon: "speaker.slash.fill", message: "All Streams Muted")
+    }
+
+    public func evaluateSmartAudioFocus(snapshot: LivePulseSnapshot) {
+        guard settings.livePulseEnabled, settings.smartAudioFocusEnabled else {
+            lastSmartAudioReason = nil
+            return
+        }
+        guard isMultiviewActive,
+              !isMultiviewSoloActive,
+              !hasLiveFullscreenTab,
+              !floatingMiniPlayer.hasLiveFullscreenTab,
+              !hasCustomMultiviewMix,
+              !isMultiviewMutedAll else {
+            return
+        }
+
+        let delayedGamesByID = Dictionary(uniqueKeysWithValues: snapshot.games.map { ($0.id, $0) })
+        var candidates: [SmartAudioFocusCandidate] = []
+        candidates.reserveCapacity(multiviewTabIDs.count)
+
+        for (slotIndex, tabID) in multiviewTabIDs.enumerated() {
+            guard let context = snapshot.streamContextByTab[tabID],
+                  case .matchedGame(let gameID, _, _, _) = context,
+                  let game = delayedGamesByID[gameID] else {
+                continue
+            }
+            candidates.append(
+                SmartAudioFocusCandidate(
+                    tabID: tabID,
+                    slotIndex: slotIndex,
+                    game: game
+                )
+            )
+        }
+
+        let decision = SmartAudioFocusEngine.evaluate(
+            isEnabled: settings.smartAudioFocusEnabled,
+            candidates: candidates,
+            currentAudioTabID: multiviewAudioTabID,
+            lastAutoSwitchAt: lastSmartAudioSwitchAt,
+            lastManualOverrideAt: lastManualAudioOverrideAt
+        )
+
+        switch decision {
+        case .switchTo(let tabID, let slotIndex, let score, _):
+            guard multiviewTabIDs.contains(tabID), tabID != multiviewAudioTabID else { return }
+            let next = MultiviewReducer.focusAudio(tabID, in: multiviewState)
+            multiviewAudioTabID = next.audioTabID
+            selectedTabID = tabID
+            syncOmniboxToSelectedTab()
+            applyMultiviewAudioFocus(unmuteAudioTab: true)
+            lastSmartAudioSwitchAt = Date()
+            lastSmartAudioReason = score.reason
+            syncLivePulseStreamSignals()
+            showHUD(
+                icon: "waveform.badge.magnifyingglass",
+                message: "Auto-Focus · Tile \(slotIndex + 1) (\(score.reason))"
+            )
+        case .hold:
+            break
+        }
     }
 
     public func navigateMultiviewTileToBrowse(id: UUID) {
@@ -2821,6 +3183,7 @@ public final class AppController {
            clickedTab.isCompanionTab && !clickedTab.mediaStatus.hasVideo {
             return
         }
+        lastManualAudioOverrideAt = Date()
         if tabID != multiviewAudioTabID {
             focusMultiviewAudio(tabID: tabID, showFeedback: false)
         }
@@ -2829,11 +3192,14 @@ public final class AppController {
     private func handleTabUnmutedByUser(tabID: UUID) {
         guard isMultiviewActive,
               multiviewTabIDs.contains(tabID),
-              tabID != multiviewAudioTabID,
               Date().timeIntervalSince(lastMultiviewAudioSwitchAt) > 0.5 else {
             return
         }
-        focusMultiviewAudio(tabID: tabID, showFeedback: false)
+        lastManualAudioOverrideAt = Date()
+        isMultiviewMutedAll = false
+        if tabID != multiviewAudioTabID {
+            focusMultiviewAudio(tabID: tabID, showFeedback: false)
+        }
     }
 
     private func handleTabFullscreenDidChange(tabID: UUID, isInFullscreen: Bool) {
@@ -2885,6 +3251,9 @@ public final class AppController {
     public func toggleMute(tabID: UUID? = nil) {
         if let tabID {
             guard let tab = tabs.first(where: { $0.id == tabID }) else { return }
+            if isMultiviewActive && multiviewTabIDs.contains(tabID) {
+                lastManualAudioOverrideAt = Date()
+            }
             // In Multiview, unmuting a non-audio tile transfers exclusive audio focus cleanly instead of creating two audible streams.
             if isMultiviewActive && multiviewTabIDs.contains(tabID) && tabID != multiviewAudioTabID {
                 focusMultiviewAudio(tabID: tabID, showFeedback: false)
@@ -2894,14 +3263,24 @@ public final class AppController {
                 multiviewVolumeDispatchTasks[tabID]?.cancel()
                 multiviewVolumeDispatchTasks.removeValue(forKey: tabID)
                 multiviewCustomVolumes.removeValue(forKey: tabID)
+                isMultiviewMutedAll = false
                 applyMultiviewAudioFocus(unmuteAudioTab: true)
                 return
+            }
+            if isMultiviewActive && multiviewTabIDs.contains(tabID) && tab.mediaStatus.isMuted {
+                isMultiviewMutedAll = false
             }
             tab.toggleMute()
             return
         }
         guard let tab = activeMediaTab, tab.mediaStatus.hasVideo else { return }
         let willMute = !tab.mediaStatus.isMuted
+        if isMultiviewActive && multiviewTabIDs.contains(tab.id) {
+            lastManualAudioOverrideAt = Date()
+            if !willMute {
+                isMultiviewMutedAll = false
+            }
+        }
         tab.toggleMute()
         showHUD(icon: willMute ? "speaker.slash.fill" : "speaker.wave.2.fill", message: willMute ? "Muted" : "Unmuted")
     }
@@ -4061,6 +4440,8 @@ public final class AppController {
 
         cancelAllBackgroundTasks()
         clearWindowObservers()
+        pendingWatchPartySeeks.removeAll()
+        pendingWorkspaceTargetFrame = nil
 
         for tab in tabs {
             tab.teardown()
@@ -4576,12 +4957,42 @@ public final class AppController {
                 isFeaturedWhenEmpty: false
             )
         )
+        actions.append(
+            CommandPaletteActionDescriptor(
+                action: .saveCurrentWorkspace,
+                title: "Save Multi-Display Workspace…",
+                keywords: "workspace sports wall save layout multi display monitor",
+                systemImage: "rectangle.3.group.fill",
+                isFeaturedWhenEmpty: false
+            )
+        )
+        actions.append(
+            CommandPaletteActionDescriptor(
+                action: .toggleSmartAudioFocus,
+                title: settings.smartAudioFocusEnabled ? "Disable Smart Sports Audio Auto-Focus" : "Enable Smart Sports Audio Auto-Focus",
+                keywords: "smart audio auto focus crunch time sports live pulse",
+                systemImage: "waveform.badge.magnifyingglass",
+                isFeaturedWhenEmpty: false
+            )
+        )
+        if isMultiviewActive || tabs.count >= 2 {
+            actions.append(
+                CommandPaletteActionDescriptor(
+                    action: .copyWatchPartySyncLink,
+                    title: "Copy Watch-Party Sync Link",
+                    keywords: "watch party sync link timestamps share multiview friends",
+                    systemImage: "person.2.wave.2",
+                    isFeaturedWhenEmpty: false
+                )
+            )
+        }
 
         return CommandPaletteEngine.rank(
             query: commandPaletteQuery,
             openTabs: tabSnapshots,
             chapters: activeChapters,
             presets: settings.savedMultiviewPresets,
+            workspaces: coordinator?.settings.savedWorkspaces ?? [],
             continueWatching: settings.continueWatching,
             pinnedItems: settings.pinnedItems,
             pinnedFolders: settings.pinnedFolders,
@@ -4612,6 +5023,10 @@ public final class AppController {
             if let preset = settings.savedMultiviewPresets.first(where: { $0.id == presetID }) {
                 launchMultiviewPreset(preset)
             }
+            focusActiveWebView()
+
+        case .launchWorkspace(let workspaceID):
+            _ = coordinator?.launchWorkspace(id: workspaceID)
             focusActiveWebView()
 
         case .openPinnedFolder(let folderID):
@@ -4768,6 +5183,13 @@ public final class AppController {
                     icon: settings.livePulseMaskScores ? "eye.slash.fill" : "eye.fill",
                     message: settings.livePulseMaskScores ? "Live Scores Masked" : "Live Scores Visible"
                 )
+            case .saveCurrentWorkspace:
+                coordinator?.promptSaveCurrentWorkspace()
+                return
+            case .toggleSmartAudioFocus:
+                _ = coordinator?.toggleSmartAudioFocus()
+            case .copyWatchPartySyncLink:
+                _ = copyWatchPartySyncLink()
             }
             focusActiveWebView()
         }
@@ -5317,7 +5739,15 @@ public final class AppController {
 
         if isPrimaryWindow {
             window.setFrameAutosaveName("GlassGridYouMainWindow")
-        } else if !hasCascadedSecondaryWindow {
+        }
+
+        if let workspaceFrame = pendingWorkspaceTargetFrame {
+            pendingWorkspaceTargetFrame = nil
+            hasCascadedSecondaryWindow = true
+            if !hasLiveFullscreenTab && !window.styleMask.contains(.fullScreen) {
+                window.setFrame(workspaceFrame, display: true, animate: false)
+            }
+        } else if !isPrimaryWindow && !hasCascadedSecondaryWindow {
             hasCascadedSecondaryWindow = true
             coordinator?.cascadeSecondaryWindow(window, excluding: windowID)
         }
@@ -6419,9 +6849,12 @@ public final class AppController {
                 tab?.unskipSponsorSegment(segment)
             }
         }
-        tab.onMediaStatusChanged = { [weak self] _ in
-            guard let self, self.coordinator?.settings.notchMediaHUDEnabled == true else { return }
-            self.coordinator?.refreshNotchMediaHUD()
+        tab.onMediaStatusChanged = { [weak self] changedTabID in
+            guard let self else { return }
+            self.attemptPendingWatchPartySeekIfReady(for: changedTabID)
+            if self.coordinator?.settings.notchMediaHUDEnabled == true {
+                self.coordinator?.refreshNotchMediaHUD()
+            }
         }
         tab.onWatchProgress = { [weak self] videoID, title, channel, channelURL, currentTime, duration, isNewChannelRecord in
             guard let self else { return }

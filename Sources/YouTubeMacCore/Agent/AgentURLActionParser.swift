@@ -135,6 +135,26 @@ public enum AgentURLActionParser {
             }
             return .success(ParsedURLAction(toolName: "launch_multiview_preset", arguments: args))
 
+        case "workspace":
+            var args: [String: JSONValue] = [:]
+            if let id = params["id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
+                args["id"] = .string(id)
+            }
+            if let name = params["name"]?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                args["name"] = .string(name)
+            }
+            guard !args.isEmpty else {
+                return .failure(AgentURLActionError("workspace action requires id or name."))
+            }
+            return .success(ParsedURLAction(toolName: "launch_workspace", arguments: args))
+
+        case "smart-audio-focus", "smart_audio_focus":
+            var args: [String: JSONValue] = [:]
+            if let enabled = parseBool(params["enabled"]) {
+                args["enabled"] = .bool(enabled)
+            }
+            return .success(ParsedURLAction(toolName: "set_smart_audio_focus", arguments: args))
+
         case "mini-player", "mini_player":
             let action = (params["action"] ?? "toggle").lowercased()
             guard ["enter", "exit", "toggle"].contains(action) else {

@@ -256,21 +256,13 @@ public final class AgentBridgeController: AgentCommandExecutor {
             return
         }
 
-        let preset = MultiviewPreset(
-            name: "Shared Multiview",
-            urlStrings: payload.urls.map(\.absoluteString),
-            layoutMode: payload.layoutMode
-        )
-        if let target = coordinator.commandTarget {
-            target.launchMultiviewPreset(preset)
-            target.focusMainWindow()
-        } else {
-            coordinator.launchPresetInNewWindow(preset)
-        }
+        coordinator.launchMultiviewSharePayload(payload)
         recordActivity(
             source: .urlAction,
             action: "multiview_share",
-            summary: "Launched shared Multiview (\(payload.urls.count) streams)",
+            summary: payload.isWatchParty
+                ? "Launched Watch-Party Multiview (\(payload.urls.count) streams)"
+                : "Launched shared Multiview (\(payload.urls.count) streams)",
             succeeded: true,
             errorCode: nil
         )
@@ -562,6 +554,21 @@ public final class AgentBridgeController: AgentCommandExecutor {
 
         case "manage_video_notes":
             return await executeManageVideoNotes(args: args, coordinator: coordinator)
+
+        case "list_workspaces":
+            return executeListWorkspaces(coordinator: coordinator)
+
+        case "save_workspace":
+            return executeSaveWorkspace(args: args, coordinator: coordinator)
+
+        case "launch_workspace":
+            return executeLaunchWorkspace(args: args, coordinator: coordinator)
+
+        case "set_smart_audio_focus":
+            return executeSetSmartAudioFocus(args: args, coordinator: coordinator)
+
+        case "share_multiview_watch_party":
+            return executeShareMultiviewWatchParty(args: args, coordinator: coordinator)
 
         default:
             return .failure(code: "unknown_tool", message: "Unknown tool '\(name)'.")
@@ -2223,6 +2230,146 @@ public final class AgentBridgeController: AgentCommandExecutor {
         }
     }
 
+    // MARK: - v1.6.0 Workspaces, Smart Audio Focus & Watch-Party Sync Executors
+
+    private func executeListWorkspaces(coordinator: AppCoordinator) -> AgentCommandOutcome {
+        let workspaces = coordinator.settings.savedWorkspaces
+        return .success(
+            "Listed \(workspaces.count) saved workspace\(workspaces.count == 1 ? "" : "s").",
+            data: .object([
+                "contentTrust": .string(AgentSecurity.untrustedWebContentTag),
+                "workspaces": .array(workspaces.map(buildWorkspaceJSON))
+            ])
+        )
+    }
+
+    private func executeSaveWorkspace(args: [String: JSONValue], coordinator: AppCoordinator) -> AgentCommandOutcome {
+        guard let rawName = args["name"]?.stringValue else {
+            return .failure(code: "invalid_arguments", message: "name is required.")
+        }
+        let sanitizedName = WindowWorkspaceCodec.sanitizeName(rawName)
+        guard !sanitizedName.isEmpty else {
+            return .failure(code: "invalid_arguments", message: "Workspace name must not be empty.")
+        }
+        guard !coordinator.openWindows.isEmpty else {
+            return .failure(code: "no_window", message: "No open GlassGrid You window to save.")
+        }
+        let overwrite = args["overwrite"]?.boolValue ?? true
+        guard let saved = coordinator.saveCurrentWorkspace(named: sanitizedName, overwrite: overwrite) else {
+            let reason = overwrite
+                ? "Unable to save workspace (no valid HTTPS stream windows)."
+                : "Workspace named \"\(sanitizedName)\" already exists or has no valid windows."
+            return .failure(code: "save_failed", message: reason)
+        }
+        return .success(
+            "Saved Workspace \"\(saved.name)\"",
+            data: .object([
+                "workspace": buildWorkspaceJSON(saved)
+            ])
+        )
+    }
+
+    private func executeLaunchWorkspace(args: [String: JSONValue], coordinator: AppCoordinator) -> AgentCommandOutcome {
+        guard !coordinator.hasAnyWindowInLiveFullscreen,
+              !coordinator.floatingMiniPlayer.hasLiveFullscreenTab,
+              !coordinator.openWindows.contains(where: {
+                  $0.mainWindow?.styleMask.contains(.fullScreen) == true || $0.isWindowInNativeFullScreen
+              }) else {
+            return .failure(code: "blocked_by_fullscreen", message: "Exit fullscreen before switching workspaces.")
+        }
+
+        let matchedWorkspace: WindowWorkspace?
+        if let idStr = args["id"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !idStr.isEmpty {
+            guard let uuid = UUID(uuidString: idStr) else {
+                return .failure(code: "invalid_arguments", message: "Invalid workspace UUID '\(idStr)'.")
+            }
+            matchedWorkspace = coordinator.settings.savedWorkspaces.first(where: { $0.id == uuid })
+        } else if let rawName = args["name"]?.stringValue {
+            let sanitized = WindowWorkspaceCodec.sanitizeName(rawName)
+            guard !sanitized.isEmpty else {
+                return .failure(code: "invalid_arguments", message: "Workspace name must not be empty.")
+            }
+            matchedWorkspace = coordinator.settings.savedWorkspaces.first(where: {
+                $0.name.caseInsensitiveCompare(sanitized) == .orderedSame
+            })
+        } else {
+            return .failure(code: "invalid_arguments", message: "Provide workspace id or name.")
+        }
+
+        guard let workspace = matchedWorkspace else {
+            return .failure(code: "not_found", message: "Saved workspace not found.")
+        }
+        guard coordinator.launchWorkspace(id: workspace.id) else {
+            return .failure(code: "launch_failed", message: "Unable to launch workspace \"\(workspace.name)\".")
+        }
+        return .success(
+            "Launched Workspace \"\(workspace.name)\"",
+            data: .object([
+                "workspace": buildWorkspaceJSON(workspace)
+            ])
+        )
+    }
+
+    private func executeSetSmartAudioFocus(args: [String: JSONValue], coordinator: AppCoordinator) -> AgentCommandOutcome {
+        let target = args["enabled"]?.boolValue ?? !coordinator.settings.smartAudioFocusEnabled
+        if target && !coordinator.settings.livePulseEnabled {
+            coordinator.settings.smartAudioFocusEnabled = false
+            coordinator.commandTarget?.showHUD(icon: "waveform.badge.magnifyingglass", message: "Enable Live Pulse in Settings first")
+            return .failure(code: "live_pulse_disabled", message: "Enable Live Pulse in Settings first.")
+        }
+        let active = coordinator.setSmartAudioFocusEnabled(target)
+        return .success(
+            active ? "Smart Sports Audio Auto-Focus On" : "Smart Sports Audio Auto-Focus Off",
+            data: .object([
+                "smartAudioFocusEnabled": .bool(active),
+                "livePulseEnabled": .bool(coordinator.settings.livePulseEnabled)
+            ])
+        )
+    }
+
+    private func executeShareMultiviewWatchParty(args: [String: JSONValue], coordinator: AppCoordinator) -> AgentCommandOutcome {
+        guard let controller = resolveWindow(idString: args["window_id"]?.stringValue, fallback: coordinator.nowPlayingController ?? coordinator.commandTarget) else {
+            return .failure(code: "no_window", message: "No open GlassGrid You window.")
+        }
+        guard let url = controller.buildWatchPartySyncURL() else {
+            return .failure(code: "insufficient_streams", message: "Open 2–4 valid streams to build a Watch-Party Sync Link.")
+        }
+        let streamCount = controller.isMultiviewActive
+            ? controller.multiviewTabIDs.count
+            : min(controller.tabs.count, MultiviewGridLayout.maxTiles)
+        return .success(
+            "Built Watch-Party Sync Link",
+            data: .object([
+                "url": .string(url.absoluteString),
+                "layoutMode": .string(controller.multiviewLayoutMode.rawValue),
+                "streamCount": .int(streamCount),
+                "offsetLockEnabled": .bool(controller.isMultiviewActive ? controller.multiviewOffsetLockEnabled : false)
+            ])
+        )
+    }
+
+    private func buildWorkspaceJSON(_ workspace: WindowWorkspace) -> JSONValue {
+        let windowsJSON: [JSONValue] = workspace.windows.map { win in
+            .object([
+                "id": .string(win.id.uuidString),
+                "displayID": .int(Int(win.displayID)),
+                "displayName": .string(AgentSecurity.sanitizeWebText(win.displayName, maxLength: WindowWorkspaceCodec.maxNameLength).text),
+                "displayIndex": .int(win.displayIndex),
+                "isPrimaryDisplay": .bool(win.isPrimaryDisplay),
+                "isMultiview": .bool(win.isMultiview),
+                "layoutMode": .string(win.layoutMode.rawValue),
+                "urls": .array(win.urlStrings.map(JSONValue.string))
+            ])
+        }
+        return .object([
+            "id": .string(workspace.id.uuidString),
+            "name": .string(AgentSecurity.sanitizeWebText(workspace.name, maxLength: WindowWorkspaceCodec.maxNameLength).text),
+            "windowCount": .int(workspace.windows.count),
+            "streamCount": .int(workspace.windows.reduce(0) { $0 + $1.urlStrings.count }),
+            "windows": .array(windowsJSON)
+        ])
+    }
+
     // MARK: - Snapshot Builders (All Web Fields Sanitized + Tagged)
 
     private func buildAppStateJSON(windowIDString: String?) -> JSONValue {
@@ -2415,6 +2562,9 @@ public final class AgentBridgeController: AgentCommandExecutor {
             "soloTabID": ctrl.soloMultiviewTabID.map { .string($0.uuidString) } ?? .null,
             "audioTabID": ctrl.multiviewAudioTabID.map { .string($0.uuidString) } ?? .null,
             "hasCustomMix": .bool(ctrl.hasCustomMultiviewMix),
+            "offsetLockEnabled": .bool(ctrl.multiviewOffsetLockEnabled),
+            "smartAudioFocusEnabled": .bool(coordinator.settings.smartAudioFocusEnabled),
+            "lastSmartAudioReason": ctrl.lastSmartAudioReason.map(JSONValue.string) ?? .null,
             "canAddTile": .bool(ctrl.canAddMultiviewTile),
             "maxTiles": .int(MultiviewGridLayout.maxTiles),
             "tiles": .array(tilesJSON),
@@ -2456,6 +2606,9 @@ public final class AgentBridgeController: AgentCommandExecutor {
                     "urls": .array(p.urlStrings.map(JSONValue.string))
                 ])
             })
+        }
+        if wantAll || include?.contains("workspaces") == true {
+            obj["workspaces"] = .array(coordinator.settings.savedWorkspaces.map(buildWorkspaceJSON))
         }
         if wantAll || include?.contains("pins") == true {
             obj["pins"] = .array(coordinator.settings.pinnedItems.map { item in

@@ -130,12 +130,12 @@ final class AgentControlTests: XCTestCase {
         let ctx = AgentRequestContext(source: .mcpStdio, clientName: "test")
 
         // Initialize
-        XCTAssertEqual(handler.serverVersion, "1.5.1")
+        XCTAssertEqual(handler.serverVersion, "1.6.0")
         let initReq = Data(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#.utf8)
         if case .reply(let replyData) = await handler.handleMessageData(initReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: replyData) {
             XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["protocolVersion"]?.stringValue, "2025-06-18")
-            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.5.1")
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.6.0")
         } else {
             XCTFail("Expected initialize reply")
         }
@@ -145,14 +145,14 @@ final class AgentControlTests: XCTestCase {
         let notifRes = await handler.handleMessageData(notifReq, context: ctx, executor: executor)
         XCTAssertEqual(notifRes, .noResponse)
 
-        // tools/list returns all 37 tools with annotations
+        // tools/list returns all 42 tools with annotations
         let listReq = Data(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.utf8)
         if case .reply(let listData) = await handler.handleMessageData(listReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: listData),
            let tools = decoded.objectValue?["result"]?.objectValue?["tools"]?.arrayValue {
-            XCTAssertEqual(tools.count, 37)
+            XCTAssertEqual(tools.count, 42)
         } else {
-            XCTFail("Expected 37 tools from tools/list")
+            XCTFail("Expected 42 tools from tools/list")
         }
 
         // resources/list returns all 5 resources
@@ -511,7 +511,7 @@ final class AgentControlTests: XCTestCase {
     }
 
     func testMCPCatalogPreservesSurfaceAndExposesCleanBoxAndGridControls() {
-        XCTAssertEqual(AgentToolCatalog.tools.count, 37)
+        XCTAssertEqual(AgentToolCatalog.tools.count, 42)
         XCTAssertEqual(AgentToolCatalog.resources.count, 5)
 
         let transcriptTool = AgentToolCatalog.tool(named: "get_transcript")
@@ -713,6 +713,150 @@ final class AgentControlTests: XCTestCase {
             URL(string: "glassgridyou://action/queue?action=add&url=http://127.0.0.1:41773/mcp")!
         ) {
             XCTFail("Loopback URL must be rejected by queue URL action")
+        }
+    }
+
+    func testV160ToolCatalogPermissionsAnnotationsAndURLActions() async throws {
+        struct ExpectedV160Tool {
+            let name: String
+            let tier: AgentPermissionLevel
+            let readOnly: Bool
+            let idempotent: Bool
+            let destructive: Bool
+        }
+
+        let expectedV160Tools: [ExpectedV160Tool] = [
+            ExpectedV160Tool(name: "list_workspaces", tier: .readOnly, readOnly: true, idempotent: true, destructive: false),
+            ExpectedV160Tool(name: "save_workspace", tier: .fullControl, readOnly: false, idempotent: true, destructive: false),
+            ExpectedV160Tool(name: "launch_workspace", tier: .playbackAndNavigation, readOnly: false, idempotent: false, destructive: false),
+            ExpectedV160Tool(name: "set_smart_audio_focus", tier: .playbackAndNavigation, readOnly: false, idempotent: true, destructive: false),
+            ExpectedV160Tool(name: "share_multiview_watch_party", tier: .readOnly, readOnly: true, idempotent: true, destructive: false)
+        ]
+
+        for expected in expectedV160Tools {
+            let tool = try XCTUnwrap(AgentToolCatalog.tool(named: expected.name), "Missing v1.6.0 tool: \(expected.name)")
+            XCTAssertEqual(tool.requiredTier, expected.tier, "Unexpected permission tier for \(expected.name)")
+            XCTAssertEqual(tool.readOnlyHint, expected.readOnly, "Unexpected readOnlyHint for \(expected.name)")
+            XCTAssertEqual(tool.idempotentHint, expected.idempotent, "Unexpected idempotentHint for \(expected.name)")
+            XCTAssertEqual(tool.destructiveHint, expected.destructive, "Unexpected destructiveHint for \(expected.name)")
+
+            let dict = tool.toMCPDictionary().objectValue
+            let annotations = dict?["annotations"]?.objectValue
+            XCTAssertEqual(annotations?["readOnlyHint"]?.boolValue, expected.readOnly)
+            XCTAssertEqual(annotations?["idempotentHint"]?.boolValue, expected.idempotent)
+            XCTAssertEqual(annotations?["destructiveHint"]?.boolValue, expected.destructive)
+        }
+
+        // Permission matrix enforcement via MCPProtocolHandler
+        let handler = MCPProtocolHandler()
+        let readOnlyExecutor = MockAgentExecutor(enabled: true, tier: .readOnly)
+        let playbackExecutor = MockAgentExecutor(enabled: true, tier: .playbackAndNavigation)
+        let fullExecutor = MockAgentExecutor(enabled: true, tier: .fullControl)
+        let ctx = AgentRequestContext(source: .mcpHTTP, clientName: "streamdeck")
+
+        for readOnlyTool in ["list_workspaces", "share_multiview_watch_party"] {
+            let req = Data(#"{"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"\#(readOnlyTool)","arguments":{}}}"#.utf8)
+            if case .reply(let data) = await handler.handleMessageData(req, context: ctx, executor: readOnlyExecutor),
+               let decoded = try? JSONValue.decode(from: data) {
+                XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+            } else {
+                XCTFail("Expected \(readOnlyTool) to succeed in readOnly")
+            }
+        }
+
+        let launchReq = Data(#"{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"launch_workspace","arguments":{"name":"Sunday Wall"}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(launchReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected launch_workspace to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(launchReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected launch_workspace to succeed in playbackAndNavigation")
+        }
+
+        let smartFocusReq = Data(#"{"jsonrpc":"2.0","id":32,"method":"tools/call","params":{"name":"set_smart_audio_focus","arguments":{"enabled":true}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(smartFocusReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected set_smart_audio_focus to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(smartFocusReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected set_smart_audio_focus to succeed in playbackAndNavigation")
+        }
+
+        let saveWSReq = Data(#"{"jsonrpc":"2.0","id":33,"method":"tools/call","params":{"name":"save_workspace","arguments":{"name":"Sunday Wall"}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(saveWSReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected save_workspace to be denied in playbackAndNavigation")
+        }
+        if case .reply(let data) = await handler.handleMessageData(saveWSReq, context: ctx, executor: fullExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected save_workspace to succeed in fullControl")
+        }
+
+        // AgentURLActionParser v1.6.0 verbs: smart-audio-focus & workspace
+        if case .success(let focusToggle) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/smart-audio-focus")!
+        ) {
+            XCTAssertEqual(focusToggle.toolName, "set_smart_audio_focus")
+            XCTAssertEqual(focusToggle.arguments, [:])
+        } else {
+            XCTFail("Expected smart-audio-focus toggle URL action to parse")
+        }
+
+        if case .success(let focusEnable) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/smart-audio-focus?enabled=true")!
+        ) {
+            XCTAssertEqual(focusEnable.toolName, "set_smart_audio_focus")
+            XCTAssertEqual(focusEnable.arguments["enabled"]?.boolValue, true)
+        } else {
+            XCTFail("Expected smart-audio-focus?enabled=true URL action to parse")
+        }
+
+        if case .success(let focusDisable) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/smart_audio_focus?enabled=false")!
+        ) {
+            XCTAssertEqual(focusDisable.toolName, "set_smart_audio_focus")
+            XCTAssertEqual(focusDisable.arguments["enabled"]?.boolValue, false)
+        } else {
+            XCTFail("Expected smart_audio_focus?enabled=false URL action to parse")
+        }
+
+        if case .success(let wsByName) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/workspace?name=Sunday%20NFL%20Wall")!
+        ) {
+            XCTAssertEqual(wsByName.toolName, "launch_workspace")
+            XCTAssertEqual(wsByName.arguments["name"]?.stringValue, "Sunday NFL Wall")
+        } else {
+            XCTFail("Expected workspace?name=... URL action to parse")
+        }
+
+        if case .success(let wsByID) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/workspace?id=11111111-2222-3333-4444-555555555555")!
+        ) {
+            XCTAssertEqual(wsByID.toolName, "launch_workspace")
+            XCTAssertEqual(wsByID.arguments["id"]?.stringValue, "11111111-2222-3333-4444-555555555555")
+        } else {
+            XCTFail("Expected workspace?id=... URL action to parse")
+        }
+
+        if case .success = AgentURLActionParser.parse(URL(string: "glassgridyou://action/workspace")!) {
+            XCTFail("Expected workspace URL action without id or name to fail")
         }
     }
 }

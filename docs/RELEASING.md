@@ -64,8 +64,8 @@ Run the release script with the target semantic version and build number:
 
 ```bash
 ./scripts/release-dmg.sh \
-  --version 1.5.1 \
-  --build 11 \
+  --version 1.6.0 \
+  --build 12 \
   --sparkle-public-key "<YOUR_BASE64_ED25519_PUBLIC_KEY>"
 ```
 

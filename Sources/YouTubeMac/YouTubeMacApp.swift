@@ -610,6 +610,23 @@ struct YouTubeMacApp: App {
             }
             .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
 
+            Button("Copy Watch-Party Sync Link") {
+                _ = coordinator.commandTarget?.copyWatchPartySyncLink()
+            }
+            .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+
+            Toggle(
+                "Smart Sports Audio Auto-Focus",
+                isOn: Binding(
+                    get: { coordinator.settings.smartAudioFocusEnabled },
+                    set: { nextValue in
+                        if nextValue != coordinator.settings.smartAudioFocusEnabled {
+                            _ = coordinator.toggleSmartAudioFocus()
+                        }
+                    }
+                )
+            )
+
             Menu("Multiview Audio Focus") {
                 ForEach(1...MultiviewGridLayout.maxTiles, id: \.self) { slot in
                     Button("Stream \(slot) Audio") {
@@ -945,6 +962,32 @@ struct YouTubeMacApp: App {
                     set: { coordinator.settings.autoTheaterMode = $0 }
                 )
             )
+        }
+
+        CommandGroup(after: .windowArrangement) {
+            Divider()
+
+            Button("Save Multi-Display Workspace…") {
+                coordinator.promptSaveCurrentWorkspace()
+            }
+            .disabled(targetSnapshot == nil || anyFullscreen)
+
+            if !coordinator.settings.savedWorkspaces.isEmpty {
+                ForEach(coordinator.settings.savedWorkspaces) { workspace in
+                    Button("\(workspace.name) (Windows: \(workspace.windows.count))") {
+                        _ = coordinator.launchWorkspace(id: workspace.id)
+                    }
+                    .disabled(anyFullscreen)
+                }
+
+                Menu("Delete Workspace") {
+                    ForEach(coordinator.settings.savedWorkspaces) { workspace in
+                        Button("\(workspace.name) (Windows: \(workspace.windows.count))") {
+                            coordinator.deleteWorkspace(id: workspace.id)
+                        }
+                    }
+                }
+            }
         }
     }
 }

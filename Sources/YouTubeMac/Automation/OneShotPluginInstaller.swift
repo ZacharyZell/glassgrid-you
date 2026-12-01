@@ -7,8 +7,8 @@ import YouTubeMacCore
 /// Raycast Script Pack, and `glassgrid` CLI PATH symlink.
 /// Uses POSIX `lstat`, `O_NOFOLLOW`, UID/permission checks, and atomic `rename(2)` updates.
 public enum OneShotPluginInstaller {
-    public static let bundledStreamDeckVersion = "1.5.1.0"
-    public static let bundledRaycastPackVersion = "1.5.1"
+    public static let bundledStreamDeckVersion = "1.6.0.0"
+    public static let bundledRaycastPackVersion = "1.6.0"
 
     private static let streamDeckBundleID = "com.elgato.StreamDeck"
     private static let raycastBundleID = "com.raycast.macos"
@@ -446,7 +446,7 @@ public enum OneShotPluginInstaller {
         }
         if let outdated = inspections.first(where: { if case .anotherGlassGrid = $0 { return true }; return false }),
            case .anotherGlassGrid(let path) = outdated {
-            return .updateAvailable(installedVersion: nil, bundledVersion: "1.5.1", path: path)
+            return .updateAvailable(installedVersion: nil, bundledVersion: "1.6.0", path: path)
         }
         if let err = inspections.first(where: { if case .error = $0 { return true }; return false }),
            case .error(let detail) = err {

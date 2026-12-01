@@ -261,8 +261,49 @@ enum GlassGridCLIMain {
                 } else {
                     mapped = .failure(CLIUsageError("Usage: glassgrid multiview remove <1..4>"))
                 }
+            case "auto-focus", "auto_focus", "autofocus":
+                let flag = args.dropFirst().first?.lowercased()
+                switch flag {
+                case nil, "toggle":
+                    mapped = .success(("set_smart_audio_focus", [:]))
+                case "on", "true", "1":
+                    mapped = .success(("set_smart_audio_focus", ["enabled": .bool(true)]))
+                case "off", "false", "0":
+                    mapped = .success(("set_smart_audio_focus", ["enabled": .bool(false)]))
+                default:
+                    mapped = .failure(CLIUsageError("Usage: glassgrid multiview auto-focus [on|off|toggle]"))
+                }
+            case "watch-party", "watch_party", "watchparty":
+                mapped = .success(("share_multiview_watch_party", [:]))
             default:
                 mapped = .failure(CLIUsageError("Unsupported multiview subcommand '\(sub)'."))
+            }
+        case "workspace":
+            let sub = (args.first ?? "list").lowercased()
+            switch sub {
+            case "list":
+                mapped = .success(("list_workspaces", [:]))
+            case "save":
+                let name = args.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+                if name.isEmpty {
+                    mapped = .failure(CLIUsageError("Usage: glassgrid workspace save <name>"))
+                } else {
+                    mapped = .success(("save_workspace", ["name": .string(name)]))
+                }
+            case "launch":
+                let rest = Array(args.dropFirst())
+                if rest.count == 1, let uuid = UUID(uuidString: rest[0]) {
+                    mapped = .success(("launch_workspace", ["id": .string(uuid.uuidString)]))
+                } else {
+                    let name = rest.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if name.isEmpty {
+                        mapped = .failure(CLIUsageError("Usage: glassgrid workspace launch <name-or-id>"))
+                    } else {
+                        mapped = .success(("launch_workspace", ["name": .string(name)]))
+                    }
+                }
+            default:
+                mapped = .failure(CLIUsageError("Usage: glassgrid workspace <list|save <name>|launch <name-or-id>>"))
             }
         case "preset":
             let name = args.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -464,6 +505,19 @@ enum GlassGridCLIMain {
                                 let text = cue.objectValue?["text"]?.stringValue ?? ""
                                 print("[\(ts)] \(text)")
                             }
+                        } else if tool == "share_multiview_watch_party",
+                                  let url = outcome.data?.objectValue?["url"]?.stringValue {
+                            print(url)
+                        } else if tool == "list_workspaces",
+                                  let workspaces = outcome.data?.objectValue?["workspaces"]?.arrayValue,
+                                  !workspaces.isEmpty {
+                            for ws in workspaces {
+                                let name = ws.objectValue?["name"]?.stringValue ?? "Workspace"
+                                let winCount = ws.objectValue?["windowCount"]?.intValue ?? 0
+                                let streamCount = ws.objectValue?["streamCount"]?.intValue ?? 0
+                                let id = ws.objectValue?["id"]?.stringValue ?? ""
+                                print("\(name) (\(winCount)W · \(streamCount) streams) [\(id)]")
+                            }
                         } else {
                             print(outcome.message)
                         }
@@ -504,7 +558,8 @@ enum GlassGridCLIMain {
           search <query>                           Search YouTube
           open <https-url>                         Open validated HTTPS URL
           service <id>                             Open streaming service (youtube, yttv, twitch, primevideo, crunchyroll, ...)
-          multiview <enter|exit|toggle|layout|audio|solo|add|remove>
+          multiview <enter|exit|toggle|layout|audio|solo|add|remove|auto-focus|watch-party>
+          workspace <list|save <name>|launch <name-or-id>>
           preset <name>                            Launch saved Multiview preset
           mini-player <enter|exit|toggle|compact|standard|large|extraLarge>  Control floating Mini-Player or grid size
           focus-mode [on|off|toggle]               Control Focus Mode

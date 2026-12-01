@@ -5,6 +5,7 @@ public enum CommandPaletteSection: String, CaseIterable, Sendable {
     case openTabs
     case chapters
     case multiviewPresets
+    case workspaces
     case continueWatching
     case channelsAndPins
     case actions
@@ -16,6 +17,7 @@ public enum CommandPaletteSection: String, CaseIterable, Sendable {
         case .openTabs: return "Open Tabs"
         case .chapters: return "Video Chapters"
         case .multiviewPresets: return "Multiview Presets"
+        case .workspaces: return "Sports Wall Workspaces"
         case .continueWatching: return "Continue Watching"
         case .channelsAndPins: return "Channels & Pinned"
         case .actions: return "Actions"
@@ -239,6 +241,9 @@ public enum CommandPaletteAction: String, CaseIterable, Sendable {
     case jumpToHighlight
     case toggleWatchQueue
     case toggleMaskScores
+    case saveCurrentWorkspace
+    case toggleSmartAudioFocus
+    case copyWatchPartySyncLink
 }
 
 /// Action payload executed when a Command Palette row is selected.
@@ -246,6 +251,7 @@ public enum CommandPalettePayload: Equatable, Sendable {
     case selectTab(UUID)
     case seekToChapter(Double)
     case launchPreset(UUID)
+    case launchWorkspace(UUID)
     case openPinnedFolder(UUID)
     case openStreamingService(String)
     case addStreamingServiceToMultiview(String)
@@ -442,6 +448,7 @@ public enum CommandPaletteEngine {
         openTabs: [CommandPaletteTabSnapshot],
         chapters: [VideoChapter] = [],
         presets: [MultiviewPreset],
+        workspaces: [WindowWorkspace] = [],
         continueWatching: [ContinueWatchingItem],
         pinnedItems: [PinnedItem],
         pinnedFolders: [PinnedFolder] = [],
@@ -459,6 +466,7 @@ public enum CommandPaletteEngine {
             return emptyQueryItems(
                 openTabs: openTabs,
                 presets: presets,
+                workspaces: workspaces,
                 continueWatching: continueWatching,
                 actions: actions
             )
@@ -545,6 +553,14 @@ public enum CommandPaletteEngine {
         }
         .sorted { $0.score > $1.score }
         results.append(contentsOf: rankedPresets.prefix(4).map(\.item))
+
+        // 3b. Saved Multi-Display Workspaces
+        let rankedWorkspaces: [(score: Int, item: CommandPaletteItem)] = workspaces.compactMap { workspace in
+            guard let score = fuzzyScore(query: trimmed, in: workspace.name) else { return nil }
+            return (score, makeWorkspaceItem(workspace))
+        }
+        .sorted { $0.score > $1.score }
+        results.append(contentsOf: rankedWorkspaces.prefix(4).map(\.item))
 
         // 4. Continue Watching
         let rankedContinue: [(score: Int, item: CommandPaletteItem)] = continueWatching.compactMap { item in
@@ -794,6 +810,7 @@ public enum CommandPaletteEngine {
     private static func emptyQueryItems(
         openTabs: [CommandPaletteTabSnapshot],
         presets: [MultiviewPreset],
+        workspaces: [WindowWorkspace],
         continueWatching: [ContinueWatchingItem],
         actions: [CommandPaletteActionDescriptor]
     ) -> [CommandPaletteItem] {
@@ -804,6 +821,9 @@ public enum CommandPaletteEngine {
         }
         for preset in presets.prefix(4) {
             results.append(makePresetItem(preset))
+        }
+        for workspace in workspaces.prefix(3) {
+            results.append(makeWorkspaceItem(workspace))
         }
         for item in continueWatching.prefix(3) {
             if let url = item.resumeURL {
@@ -849,6 +869,20 @@ public enum CommandPaletteEngine {
             systemImage: "square.grid.2x2.fill",
             badgeText: "\(preset.urlStrings.count)×",
             payload: .launchPreset(preset.id)
+        )
+    }
+
+    private static func makeWorkspaceItem(_ workspace: WindowWorkspace) -> CommandPaletteItem {
+        let totalStreams = workspace.windows.reduce(0) { $0 + $1.urlStrings.count }
+        let winCount = workspace.windows.count
+        return CommandPaletteItem(
+            id: "workspace-\(workspace.id.uuidString)",
+            section: .workspaces,
+            title: workspace.name,
+            subtitle: "\(winCount) \(winCount == 1 ? "Window" : "Windows") · \(totalStreams) \(totalStreams == 1 ? "Stream" : "Streams")",
+            systemImage: "rectangle.3.group.fill",
+            badgeText: "\(winCount)W",
+            payload: .launchWorkspace(workspace.id)
         )
     }
 

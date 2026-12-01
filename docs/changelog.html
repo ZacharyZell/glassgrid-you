@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.5.1</strong>, Build 11).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.6.0</strong>, Build 12).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-5-1">
+          <a class="release-jump-pill" href="#v1-6-0">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.6.0</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-5-1">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.5.1</span>
           </a>
           <a class="release-jump-pill" href="#v1-5-0">
@@ -154,11 +158,63 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-5-1">
+        <article class="release-card release-card--latest" id="v1-6-0">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.6.0</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 12</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-01">Dec 1, 2026</time>
+              <span>DMG: 11,274,917 bytes</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.5.1...v1.6.0" target="_blank" rel="noopener noreferrer">Diff v1.5.1 &rarr; v1.6.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.5.1 (Build 11):</strong> Ships three major multi-screen sports &amp; watch-party upgrades: <strong>Multi-Display Sports Wall Workspaces</strong> across connected monitors, strictly opt-in <strong>Smart Live-Sports Audio Auto-Focus</strong> (45s dwell / 90s manual grace, zero extra network requests), and <strong>Watch-Party Sync Links (<code>wp=1</code>)</strong> with per-slot timestamps &amp; split ratios—while expanding local MCP automation to <strong>42 tools</strong>, adding new CLI subcommands, bundling Stream Deck <code>v1.6.0.0</code>, and expanding the automated suite to <strong>176 Swift tests + 14 Stream Deck tests</strong>.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">+Multi-Display Workspaces</span>
+              <span class="delta-pill">+Opt-In Smart Audio Auto-Focus</span>
+              <span class="delta-pill">+Watch-Party Sync Links (wp=1)</span>
+              <span class="delta-pill">37 &rarr; 42 MCP Tools</span>
+              <span class="delta-pill">166 &rarr; 176 Swift Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--added">Added</span>
+              <ul class="diff-list">
+                <li><strong>Multi-Display Sports Wall Workspaces (<code>WindowWorkspaceModels</code>):</strong> Save and relaunch full multi-window, multi-monitor setups in one click from the <strong>Window</strong> menu (<em>Save Multi-Display Workspace&hellip;</em>) or <kbd>&#8984;K</kbd>. Stores normalized <code>[0&hellip;1]</code> window frames per display (invariant across Retina scaling and negative monitor origins), display matching by ID, name, index, or primary fallback with cascade offset, Multiview layouts, split ratios, and active audio slots—plus <code>glassgridyou://workspace?...</code> deep links.</li>
+                <li><strong>Opt-In Smart Live-Sports Audio Auto-Focus (<code>SmartAudioFocusEngine</code>):</strong> Strictly <strong>OFF by default</strong> (requires <strong>Live Pulse</strong> enabled) in <strong>Settings &rarr; Live Pulse</strong> and the Multiview toolbar. Computes local <code>0&ndash;100</code> crunch-time excitement scores from already-fetched spoiler-delayed game state (NFL/NCAAF red-zone &amp; two-minute drills, NBA/NCAAB clutch possessions, MLB late innings/RISP, NHL late ties/OT, MLS/EPL late matches, F1 final laps, plus Win-Probability swing bonus) with zero extra network requests, enforcing a <strong>45s dwell lock</strong> and <strong>90s manual override grace</strong> whenever you press <kbd>&#8984;&#8997;1&ndash;4</kbd>.</li>
+                <li><strong>Watch-Party Sync Links (<code>wp=1</code>):</strong> Upgraded <code>glassgridyou://multiview?...</code> sharing via <strong>Copy Watch-Party Sync Link</strong> to encode stream URLs, layout mode, split ratios (<code>col</code>/<code>row</code>), per-slot playback timestamps (<code>t1&ndash;t4</code>), epoch <code>anchor</code> time, and Watch-Along offset <code>lock=1</code>—advancing live target seek times automatically when teammates open the link.</li>
+                <li><strong>5 New Local MCP Tools (<code>37 &rarr; 42</code>) &amp; CLI Subcommands:</strong> Added <code>list_workspaces</code>, <code>save_workspace</code>, <code>launch_workspace</code>, <code>set_smart_audio_focus</code>, and <code>share_multiview_watch_party</code> to the local MCP server and <code>glassgrid</code> CLI (<code>glassgrid workspace &lt;list|save|launch&gt;</code>, <code>glassgrid multiview auto-focus [on|off|toggle]</code>, and <code>glassgrid multiview watch-party</code>), plus <code>workspaces</code> support in <code>get_library</code>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>Stream Deck Plugin <code>v1.6.0.0</code> &amp; Verified R2 Archives:</strong> Updated the bundled Elgato Stream Deck plugin (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.6.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.6.0.streamDeckPlugin</code></a>, <code>376,699</code> bytes) and Raycast Script Pack (<a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.6.0.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.6.0.zip</code></a>, <code>12,572</code> bytes) for v1.6.0 release parity.</li>
+                <li><strong>Expanded Automated Test Suite (<code>166 &rarr; 176</code> Swift Tests + <code>14</code> Stream Deck Tests):</strong> Added <code>V160FeaturesTests</code> and expanded <code>AgentControlTests</code> to <strong>176 Swift tests</strong> (<code>109</code> XCTest + <code>67</code> Swift Testing across 13 suites) alongside <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Strict Opt-In, Zero Extra Network Calls &amp; Bounded Link Validation:</strong> Smart Audio Auto-Focus ships <strong>OFF by default</strong>, performs zero additional HTTP requests, and disables automatically when Live Pulse is off; Workspace codecs sanitize names (max <code>80</code> chars), cap stored layouts (<code>16</code> workspaces, <code>8</code> windows/workspace, <code>4</code> streams/window), and restrict URLs to validated HTTPS streaming hosts; Watch-Party links clamp <code>t1&ndash;t4</code> (<code>0&ndash;43,200s</code>) and elapsed anchors (<code>0&ndash;7,200s</code>), reject non-HTTP/auth URLs, and preserve FairPlay DRM layer-mask exclusions.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-5-1">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.5.1</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 11</span>
+              <span class="release-status release-status--signed">Signed .dmg · Sparkle Build 11</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-11-29">Nov 29, 2026</time>

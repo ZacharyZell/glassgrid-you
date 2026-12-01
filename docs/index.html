@@ -95,7 +95,7 @@
 
         <ul class="trust-strip" aria-label="Key product highlights">
           <li>macOS 14.0+</li>
-          <li>Apple Notarized v1.5.1</li>
+          <li>Apple Notarized v1.6.0</li>
           <li>Sparkle 2 EdDSA</li>
           <li>Zero Electron</li>
           <li>Free v1.x Updates</li>
@@ -126,7 +126,7 @@
             <source src="https://updates.glassgridyou.com/GlassGrid-You-v1.5.0-Demo-v2.mp4" type="video/mp4">
           </video>
           <div class="video-meta-bar">
-            <span><strong>GlassGrid You v1.5.1 Demo</strong> · 0:54 · 1080p60 · Visual Problem &rarr; Fix Showcase · Cookieless Cloudflare R2 Stream</span>
+            <span><strong>GlassGrid You v1.6.0 Demo</strong> · 0:54 · 1080p60 · Visual Problem &rarr; Fix Showcase · Cookieless Cloudflare R2 Stream</span>
             <div class="video-actions">
               <a class="btn btn-glass btn-sm" href="guide.html">Open Feature Guide &amp; Shortcuts &rarr;</a>
             </div>
@@ -146,15 +146,15 @@
         <div class="showcase-list">
           <article class="showcase">
             <div class="showcase-copy">
-              <span class="section-label">Multiview &amp; Live Sports</span>
-              <h3>Quad-Box Multiview with Zero-Latency Solo &amp; Live Sync.</h3>
-              <p>Watch up to four simultaneous streams in Grid, Spotlight, or Stacked layouts—mixing YouTube, YouTube TV (FairPlay DRM), Twitch, Crunchyroll, ESPN, NFL+, Peacock, and any HTTPS stream side by side.</p>
+              <span class="section-label">Multiview &amp; Live Sports · <a href="changelog.html#v1-6-0">New in v1.6.0</a></span>
+              <h3>Quad-Box Multiview, Multi-Display Workspaces &amp; Watch-Party Sync.</h3>
+              <p>Watch up to four simultaneous streams per window in Grid, Spotlight, or Stacked layouts—mixing YouTube, YouTube TV (FairPlay DRM), Twitch, Crunchyroll, ESPN, NFL+, Peacock, and any HTTPS stream across one or multiple displays.</p>
               <ul class="feature-bullets">
-                <li><strong>Zero-Latency Solo Tile (<kbd>⌘⌥Z</kbd>), Watch-Along Offset Lock &amp; Sync All:</strong> Expand any tile full-window while keeping the other 3 streams live; sync every stream to the live edge in one click, lock relative watch-along offsets (<code>-300s&hellip;+300s</code>) across Master Play/Pause &amp; Nudge All controls, turn on subtle Master-Clock soft Auto-Sync, switch per-tile Live Chat inside the drawer, export/import preset <code>.json</code> backups, or share grids via <code>glassgridyou://multiview</code> links.</li>
+                <li><strong>Zero-Latency Solo Tile (<kbd>⌘⌥Z</kbd>), Watch-Along Offset Lock &amp; Watch-Party Sync Links (<code>wp=1</code>):</strong> Expand any tile full-window while keeping the other 3 streams live; sync every stream to the live edge in one click, lock relative watch-along offsets (<code>-300s&hellip;+300s</code>), export/import preset <code>.json</code> backups, or share exact multi-stream sessions via <strong>Copy Watch-Party Sync Link</strong> (<code>glassgridyou://multiview?...&amp;wp=1</code> with timestamps, split ratios, and anchor time).</li>
+                <li><strong>Multi-Display Sports Wall Workspaces &amp; Opt-In Smart Audio Auto-Focus:</strong> Save and relaunch full multi-window, multi-monitor streaming setups from the <strong>Window</strong> menu or <kbd>⌘K</kbd>; optionally enable <strong>Smart Sports Audio Auto-Focus</strong> (strictly <strong>OFF by default</strong>, requires Live Pulse, zero extra network requests) to shift audio automatically to crunch-time games with a 45s dwell lock and 90s manual grace (<kbd>⌘⌥1–4</kbd>).</li>
                 <li><strong>Live Stream Sync Micro-Nudge:</strong> Fine-tune broadcast delay per tile with <strong>−5s</strong>, <strong>−1s</strong>, <strong>+1s</strong>, <strong>+5s</strong>, or <strong>Jump to Live</strong> so games and watchalongs stay aligned.</li>
                 <li><strong>Reactive Live Pulse Companion (<kbd>⌘⌥B</kbd> / <kbd>⌘⌥I</kbd>):</strong> Pair Multiview with opt-in live NFL/NBA/MLB/NHL scores, fantasy tracking, and read-only odds in <a href="#live-pulse">Live Pulse</a> below.</li>
                 <li><strong>Per-Tile Audio Mixer &amp; 15% Ducking:</strong> Press <kbd>⌘⌥1–4</kbd> for exclusive focus, enable 15% background ducking, or open any tile&rsquo;s <strong>Volume Slider</strong> popover (0%&ndash;100% + 1-click <em>Reset Mix</em>) alongside 120Hz draggable dividers.</li>
-                <li><strong>Saved Multiview Presets:</strong> Relaunch your favorite Sunday Quad or news wall with custom split ratios in one click.</li>
               </ul>
             </div>
             <div class="showcase-media">
@@ -228,17 +228,17 @@
 
           <article class="showcase showcase--reverse" id="automation">
             <div class="showcase-copy">
-              <span class="section-label">One-Shot Plugins &amp; AI · <a href="changelog.html#v1-5-1">New in v1.5.1</a></span>
+              <span class="section-label">One-Shot Plugins &amp; AI · <a href="changelog.html#v1-6-0">Updated in v1.6.0</a></span>
               <h3>1-Click Stream Deck, Raycast, CLI &amp; Connect All AI Clients.</h3>
               <p>Install hardware plugins, Raycast Script Commands, the <code>glassgrid</code> CLI symlink, or every detected AI assistant in a single click inside <strong>Settings &rarr; AI &amp; Automation</strong>—strictly opt-in, off by default, and local to your Mac.</p>
               <ul class="feature-bullets">
                 <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
-                <li><strong>Connect All Detected AI Clients &amp; 37 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 37 MCP tools, 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys (<code>⌃⌥P</code> &amp; <code>⌃⌥1&ndash;4</code>).</li>
+                <li><strong>Connect All Detected AI Clients &amp; 42 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 42 MCP tools (including Multi-Display Workspaces, Smart Audio Auto-Focus, and Watch-Party Sync Links), 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys (<code>⌃⌥P</code> &amp; <code>⌃⌥1&ndash;4</code>).</li>
                 <li><strong>Zero-Trust Local Security:</strong> Owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP with 256-bit Bearer token, 3 permission tiers, live Activity Log, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
               </ul>
               <div class="showcase-actions">
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.5.1.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.5.1.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.6.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.6.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
                 <a class="btn btn-glass btn-sm" href="guide.html#one-shot-downloads">Setup Guide &amp; SHA-256 &rarr;</a>
               </div>
             </div>
@@ -254,7 +254,7 @@
                     decoding="async">
                 </div>
                 <div class="pedestal-caption" aria-hidden="true">
-                  <span class="pedestal-pill">37 MCP Tools</span>
+                  <span class="pedestal-pill">42 MCP Tools</span>
                   <span class="pedestal-pill">1-Click Plugins</span>
                   <span class="pedestal-pill">Off by Default</span>
                 </div>
@@ -335,9 +335,9 @@
 
         <div class="bento-grid">
           <div class="glass-card">
-            <span class="bento-badge">10.6 MB DMG</span>
+            <span class="bento-badge">11.3 MB DMG</span>
             <h3>Zero Electron Overhead</h3>
-            <p>Compiled natively in Swift 6 (~10.6 MB notarized DMG with bundled Inter v4.1 font &amp; Sparkle 2) using SwiftUI, AppKit, and Apple WebKit—without bundling Chromium.</p>
+            <p>Compiled natively in Swift 6 (~11.3 MB notarized DMG with bundled Inter v4.1 font &amp; Sparkle 2) using SwiftUI, AppKit, and Apple WebKit—without bundling Chromium.</p>
           </div>
 
           <div class="glass-card">
@@ -383,31 +383,31 @@
 
         <div class="pricing-grid">
           <div class="pricing-card pricing-card--featured">
-            <span class="pricing-kicker">Recommended · Instant Install (v1.5.1)</span>
+            <span class="pricing-kicker">Recommended · Instant Install (v1.6.0)</span>
             <h3>Notarized macOS Installer</h3>
             <div class="price-row">
               <span class="price-amount">$12</span>
               <span class="price-note">one-time · free v1.x updates</span>
             </div>
-            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.5.1 (Build 11)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
+            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.6.0 (Build 12)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
             <ul class="pricing-list">
               <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code></li>
               <li>Zero Xcode or command-line setup required</li>
               <li>Sparkle 2 EdDSA-verified automatic updates</li>
-              <li>Includes 1-Click Stream Deck, Raycast &amp; AI Client Installers, A-B Loop, Notes/Obsidian Export &amp; Live Pulse</li>
+              <li>Includes Multi-Display Workspaces, Smart Sports Audio Auto-Focus, Watch-Party Sync Links, 1-Click Plugins, A-B Loop, Notes/Obsidian Export &amp; Live Pulse</li>
               <li>Directly supports independent macOS development</li>
             </ul>
             <a class="btn btn-primary" href="https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb" target="_blank" rel="noopener noreferrer">Download for macOS — $12</a>
           </div>
 
           <div class="pricing-card pricing-card--muted">
-            <span class="pricing-kicker">Open Source · MIT License (v1.5.1 on main)</span>
+            <span class="pricing-kicker">Open Source · MIT License (v1.6.0 on main)</span>
             <h3>Build from Source</h3>
             <div class="price-row">
               <span class="price-amount">$0</span>
               <span class="price-note">forever · full Swift 6 repo</span>
             </div>
-            <p class="pricing-desc">Includes the complete <strong>v1.5.1</strong> codebase on <code>main</code> today—clone the public repository and build locally with Xcode and Swift 6.</p>
+            <p class="pricing-desc">Includes the complete <strong>v1.6.0</strong> codebase on <code>main</code> today—clone the public repository and build locally with Xcode and Swift 6.</p>
             <ul class="pricing-list">
               <li>100% identical feature set—zero locked pro tiers</li>
               <li>Clean Swift Package Manager &amp; <code>./scripts/bundle.sh</code></li>
@@ -456,7 +456,7 @@
           <details class="faq-item">
             <summary>How does AI Agent, MCP, and Siri automation work—and is it private?</summary>
             <div class="faq-answer">
-              <p>All AI, MCP, CLI, URL trigger, and Siri features are strictly opt-in and <strong>disabled by default</strong>. When enabled in <strong>Settings &rarr; AI &amp; Automation</strong>, the bundled <code>glassgrid</code> CLI &amp; stdio MCP server (37 tools including A-B Loop, Aspect Fill, Frame Step, Watch Queue, Video Notes, on-demand transcripts, bookmarks, Multiview Sync All, and Ghost Mode) lets Claude Desktop, Claude Code, Gemini CLI, Antigravity, Raycast, Elgato Stream Deck, or Grok CLI operate GlassGrid You over an owner-only local UNIX socket or loopback Bearer HTTP endpoint (never transmitting cookies, passwords, or arbitrary JS), alongside 14 native Siri / Shortcuts App Intents.</p>
+              <p>All AI, MCP, CLI, URL trigger, and Siri features are strictly opt-in and <strong>disabled by default</strong>. When enabled in <strong>Settings &rarr; AI &amp; Automation</strong>, the bundled <code>glassgrid</code> CLI &amp; stdio MCP server (42 tools including Multi-Display Workspaces, Smart Audio Auto-Focus, Watch-Party Sync Links, A-B Loop, Aspect Fill, Frame Step, Watch Queue, Video Notes, on-demand transcripts, bookmarks, Multiview Sync All, and Ghost Mode) lets Claude Desktop, Claude Code, Gemini CLI, Antigravity, Raycast, Elgato Stream Deck, or Grok CLI operate GlassGrid You over an owner-only local UNIX socket or loopback Bearer HTTP endpoint (never transmitting cookies, passwords, or arbitrary JS), alongside 14 native Siri / Shortcuts App Intents.</p>
             </div>
           </details>
 

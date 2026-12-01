@@ -68,15 +68,29 @@ struct MultiviewControlBar: View {
                     .buttonStyle(.plain)
                     .help("Return to Multiview Grid (Esc / ⌘⌥Z)")
                 } else {
-                    HStack(spacing: AppSpacing.sm) {
-                        Image(systemName: "square.grid.2x2.fill")
-                            .font(AppIconFont.sm(weight: .semibold))
-                            .foregroundStyle(AppleTheme.accentText)
-                        Text(streamCountLabel)
-                            .font(AppFont.callout(weight: .semibold, tabular: true))
-                            .foregroundStyle(.primary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: AppSpacing.sm) {
+                            Image(systemName: "square.grid.2x2.fill")
+                                .font(AppIconFont.sm(weight: .semibold))
+                                .foregroundStyle(AppleTheme.accentText)
+                            Text(streamCountLabel)
+                                .font(AppFont.callout(weight: .semibold, tabular: true))
+                                .foregroundStyle(.primary)
+                        }
+                        .fixedSize()
+                        .padding(.horizontal, AppSpacing.lg)
+
+                        HStack(spacing: AppSpacing.xs) {
+                            Image(systemName: "square.grid.2x2.fill")
+                                .font(AppIconFont.sm(weight: .semibold))
+                                .foregroundStyle(AppleTheme.accentText)
+                            Text("\(controller.multiviewTabs.count)")
+                                .font(AppFont.callout(weight: .semibold, tabular: true))
+                                .foregroundStyle(.primary)
+                        }
+                        .fixedSize()
+                        .padding(.horizontal, AppSpacing.md)
                     }
-                    .padding(.horizontal, AppSpacing.lg)
                     .frame(height: 28)
                     .appleGlass(in: Capsule(style: .continuous), tint: AppleTheme.accentText.opacity(0.14))
                 }
@@ -88,14 +102,22 @@ struct MultiviewControlBar: View {
                         Button {
                             controller.setMultiviewLayoutMode(mode)
                         } label: {
-                            HStack(spacing: AppSpacing.xs) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: AppSpacing.xs) {
+                                    Image(systemName: mode.systemImage)
+                                        .font(AppIconFont.sm(weight: .semibold))
+                                    Text(mode.title)
+                                        .font(AppFont.caption(weight: isSelected ? .semibold : .medium))
+                                }
+                                .fixedSize()
+                                .padding(.horizontal, AppSpacing.md)
+
                                 Image(systemName: mode.systemImage)
                                     .font(AppIconFont.sm(weight: .semibold))
-                                Text(mode.title)
-                                    .font(AppFont.caption(weight: isSelected ? .semibold : .medium))
+                                    .fixedSize()
+                                    .padding(.horizontal, AppSpacing.md)
                             }
                             .foregroundStyle(isSelected ? AppleTheme.accentText : Color.primary.opacity(0.80))
-                            .padding(.horizontal, AppSpacing.md)
                             .frame(height: 24)
                             .background(
                                 Capsule(style: .continuous)
@@ -173,6 +195,8 @@ struct MultiviewControlBar: View {
                     }
 
                     savePresetButton
+
+                    workspacesMenu
 
                     Button {
                         controller.masterTogglePlayPauseAllMultiviewTiles()
@@ -341,20 +365,27 @@ struct MultiviewControlBar: View {
                     .buttonStyle(.plain)
                     .help(controller.isMultiviewAutoSyncEnabled ? "Disable Multiview Auto-Sync" : "Enable Soft Rate Auto-Sync")
 
-                    Button {
-                        _ = controller.copyMultiviewShareLink()
+                    smartAudioFocusButton
+
+                    Menu {
+                        Button("Copy Multiview Link") {
+                            _ = controller.copyMultiviewShareLink()
+                        }
+                        Button("Copy Watch-Party Sync Link") {
+                            _ = controller.copyWatchPartySyncLink()
+                        }
                     } label: {
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "link")
+                                Image(systemName: "square.and.arrow.up")
                                     .font(AppIconFont.sm(weight: .semibold))
-                                Text("Share Link")
+                                Text("Share")
                                     .font(AppFont.caption(weight: .medium))
                             }
                             .fixedSize()
                             .padding(.horizontal, AppSpacing.md)
 
-                            Image(systemName: "link")
+                            Image(systemName: "square.and.arrow.up")
                                 .font(AppIconFont.sm(weight: .semibold))
                                 .fixedSize()
                                 .padding(.horizontal, AppSpacing.md)
@@ -364,8 +395,10 @@ struct MultiviewControlBar: View {
                         .appleGlass(in: Capsule(style: .continuous), interactive: true)
                         .contentShape(Capsule(style: .continuous))
                     }
-                    .buttonStyle(.plain)
-                    .help("Copy Shareable Multiview Link")
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Copy Multiview Link or Watch-Party Sync Link")
 
                     addStreamMenu
 
@@ -416,6 +449,11 @@ struct MultiviewControlBar: View {
                             }
                             .fixedSize()
                             .padding(.horizontal, AppSpacing.md)
+
+                            Image(systemName: "rectangle.fill")
+                                .font(AppIconFont.sm(weight: .semibold))
+                                .fixedSize()
+                                .padding(.horizontal, AppSpacing.md)
                         }
                         .foregroundStyle(.primary)
                         .frame(height: 28)
@@ -503,20 +541,129 @@ struct MultiviewControlBar: View {
     }
 
     @ViewBuilder
+    private var workspacesMenu: some View {
+        let savedWorkspaces = controller.coordinator?.settings.savedWorkspaces ?? []
+        Menu {
+            Button("Save Sports Wall…") {
+                controller.coordinator?.promptSaveCurrentWorkspace()
+            }
+            .disabled(controller.hasLiveFullscreenTab)
+
+            if !savedWorkspaces.isEmpty {
+                Divider()
+
+                ForEach(savedWorkspaces) { workspace in
+                    Button("\(workspace.name) (Windows: \(workspace.windows.count))") {
+                        _ = controller.coordinator?.launchWorkspace(id: workspace.id)
+                    }
+                    .disabled(controller.hasLiveFullscreenTab)
+                }
+            }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "rectangle.3.group")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Walls")
+                        .font(AppFont.caption(weight: .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                Image(systemName: "rectangle.3.group")
+                    .font(AppIconFont.sm(weight: .semibold))
+                    .fixedSize()
+                    .padding(.horizontal, AppSpacing.md)
+            }
+            .foregroundStyle(Color.primary.opacity(0.86))
+            .frame(height: 28)
+            .appleGlass(in: Capsule(style: .continuous), interactive: true)
+            .contentShape(Capsule(style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Multi-Display Sports Wall Workspaces")
+    }
+
+    @ViewBuilder
+    private var smartAudioFocusButton: some View {
+        let isOn = controller.coordinator?.settings.smartAudioFocusEnabled ?? false
+        Button {
+            _ = controller.coordinator?.toggleSmartAudioFocus()
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "waveform.badge.magnifyingglass")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Auto-Focus")
+                        .font(AppFont.caption(weight: isOn ? .semibold : .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "waveform.badge.magnifyingglass")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Auto")
+                        .font(AppFont.caption(weight: isOn ? .semibold : .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                Image(systemName: "waveform.badge.magnifyingglass")
+                    .font(AppIconFont.sm(weight: .semibold))
+                    .fixedSize()
+                    .padding(.horizontal, AppSpacing.md)
+            }
+            .foregroundStyle(isOn ? AppleTheme.accentText : Color.primary.opacity(0.86))
+            .frame(height: 28)
+            .appleGlass(
+                in: Capsule(style: .continuous),
+                tint: isOn ? AppleTheme.accentText.opacity(0.16) : nil,
+                interactive: true
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Smart Sports Audio Auto-Focus")
+        .accessibilityValue(isOn ? "On" : "Off")
+        .help(smartAudioFocusHelpText(isOn: isOn))
+    }
+
+    private func smartAudioFocusHelpText(isOn: Bool) -> String {
+        if isOn {
+            if let reason = controller.lastSmartAudioReason, !reason.isEmpty {
+                return "Smart Sports Audio Auto-Focus Active (\(reason)) — Automatically shifts audio to crunch-time live games (45s dwell, 90s manual grace)"
+            }
+            return "Smart Sports Audio Auto-Focus On — Automatically shifts audio to crunch-time live games (45s dwell, 90s manual grace)"
+        }
+        return "Enable Smart Sports Audio Auto-Focus — Automatically shifts Multiview audio to crunch-time live games (45s dwell, 90s manual grace)"
+    }
+
+    @ViewBuilder
     private var addStreamMenu: some View {
         let canAdd = controller.canAddMultiviewTile
         let isDisabled = controller.hasLiveFullscreenTab
         Button {
             isAddScreenPopoverPresented.toggle()
         } label: {
-            HStack(spacing: AppSpacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "plus")
+                        .font(AppIconFont.sm(weight: .bold))
+                    Text(canAdd ? "Add Screen" : "4 / 4")
+                        .font(AppFont.caption(weight: .semibold, tabular: true))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.lg)
+
                 Image(systemName: "plus")
                     .font(AppIconFont.sm(weight: .bold))
-                Text(canAdd ? "Add Screen" : "4 / 4")
-                    .font(AppFont.caption(weight: .semibold, tabular: true))
+                    .fixedSize()
+                    .padding(.horizontal, AppSpacing.md)
             }
             .foregroundStyle(isDisabled ? AppleTheme.textMuted : (canAdd ? Color.primary : AppleTheme.textSecondary))
-            .padding(.horizontal, AppSpacing.lg)
             .frame(height: 28)
             .appleGlass(in: Capsule(style: .continuous), interactive: !isDisabled)
             .contentShape(Capsule(style: .continuous))
