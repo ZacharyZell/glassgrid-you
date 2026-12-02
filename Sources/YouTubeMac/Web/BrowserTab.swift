@@ -72,6 +72,7 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 @Observable
 public final class BrowserTab: NSObject, Identifiable {
     public let id = UUID()
+    public let profileID: UUID
     public let routingMode: TabRoutingMode
     public var title: String = "YouTube"
     public var url: URL
@@ -248,6 +249,8 @@ public final class BrowserTab: NSObject, Identifiable {
         initialURL: URL,
         initialTitle: String? = nil,
         routingMode: TabRoutingMode? = nil,
+        profileID: UUID = StreamingProfileCatalog.defaultProfileID,
+        websiteDataStore: WKWebsiteDataStore = .default(),
         initialConfig: DistractionFreeConfig,
         deferInitialLoad: Bool = false,
         lazyLoad: Bool = false,
@@ -256,6 +259,9 @@ public final class BrowserTab: NSObject, Identifiable {
         onOpenInNewTab: ((URL, Bool) -> Void)? = nil
     ) {
         let resolvedRoutingMode = routingMode ?? YouTubeURLRouter.preferredRoutingMode(for: initialURL)
+        self.profileID = StreamingProfileCatalog.isAllZeroUUID(profileID)
+            ? StreamingProfileCatalog.defaultProfileID
+            : profileID
         self.routingMode = resolvedRoutingMode
         self.url = initialURL
         if let initialTitle, !initialTitle.isEmpty {
@@ -277,7 +283,7 @@ public final class BrowserTab: NSObject, Identifiable {
         }
 
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = websiteDataStore
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         configuration.allowsAirPlayForMediaPlayback = true

@@ -579,6 +579,21 @@ public final class AgentBridgeController: AgentCommandExecutor {
         case "flip_last_stream":
             return executeFlipLastStream(args: args, coordinator: coordinator)
 
+        case "list_profiles":
+            return executeListProfiles(coordinator: coordinator)
+
+        case "open_window_with_profile":
+            return executeOpenWindowWithProfile(args: args, coordinator: coordinator, currentTier: currentTier)
+
+        case "list_game_reminders":
+            return executeListGameReminders(args: args, coordinator: coordinator)
+
+        case "set_game_reminder":
+            return executeSetGameReminder(args: args, coordinator: coordinator, currentTier: currentTier)
+
+        case "toggle_live_chat":
+            return executeToggleLiveChat(args: args, coordinator: coordinator)
+
         default:
             return .failure(code: "unknown_tool", message: "Unknown tool '\(name)'.")
         }
@@ -2441,7 +2456,8 @@ public final class AgentBridgeController: AgentCommandExecutor {
             "bookmarks": .int(bundle.counts.bookmarks),
             "pinnedFolders": .int(bundle.counts.pinnedFolders),
             "pinnedChannels": .int(bundle.counts.pinnedChannels),
-            "enabledServices": .int(bundle.counts.enabledServices)
+            "enabledServices": .int(bundle.counts.enabledServices),
+            "profiles": .int(bundle.counts.profiles)
         ])
         return .success(
             "Exported non-secret .glassgrid sync bundle (\(data.count) bytes).",
@@ -2490,6 +2506,311 @@ public final class AgentBridgeController: AgentCommandExecutor {
         )
     }
 
+    private func executeListProfiles(coordinator: AppCoordinator) -> AgentCommandOutcome {
+        let profiles = StreamingProfileCatalog.normalize(coordinator.settings.streamingProfiles)
+        let items: [JSONValue] = profiles.map { profile in
+            .object([
+                "id": .string(profile.id.uuidString),
+                "name": .string(profile.name),
+                "symbolName": .string(profile.symbolName),
+                "accent": .string(profile.accent.rawValue),
+                "isDefault": .bool(profile.isDefault),
+                "activeWindowCount": .int(coordinator.activeWindowCount(forProfileID: profile.id))
+            ])
+        }
+        let activeProfileID = coordinator.commandTarget?.activeProfileID.uuidString
+            ?? StreamingProfileCatalog.defaultProfileID.uuidString
+        return .success(
+            "Listed \(profiles.count) streaming profile\(profiles.count == 1 ? "" : "s").",
+            data: .object([
+                "activeProfileID": .string(activeProfileID),
+                "maxProfiles": .int(StreamingProfileCatalog.maxProfiles),
+                "profiles": .array(items)
+            ])
+        )
+    }
+
+    private func executeOpenWindowWithProfile(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator,
+        currentTier: AgentPermissionLevel
+    ) -> AgentCommandOutcome {
+        let profiles = StreamingProfileCatalog.normalize(coordinator.settings.streamingProfiles)
+        let targetProfile: StreamingProfile
+
+        if let rawID = args["profile_id"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawID.isEmpty {
+            guard let uuid = UUID(uuidString: rawID), !StreamingProfileCatalog.isAllZeroUUID(uuid) else {
+                return .failure(code: "invalid_arguments", message: "Invalid profile_id '\(rawID)'.")
+            }
+            if uuid == StreamingProfileCatalog.defaultProfileID, let def = profiles.first(where: \.isDefault) {
+                targetProfile = def
+            } else if let match = profiles.first(where: { $0.id == uuid }) {
+                targetProfile = match
+            } else {
+                return .failure(code: "not_found", message: "Streaming profile '\(rawID)' not found.")
+            }
+        } else if let rawName = args["name"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rawName.isEmpty {
+            guard let match = StreamingProfileCatalog.find(query: rawName, in: profiles) else {
+                return .failure(code: "not_found", message: "Streaming profile '\(rawName)' not found.")
+            }
+            targetProfile = match
+        } else {
+            targetProfile = profiles.first ?? StreamingProfileCatalog.defaultProfile
+        }
+
+        var validatedURL: URL?
+        if let rawURL = args["url"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawURL.isEmpty {
+            switch AgentSecurity.validateURL(rawURL, tier: currentTier) {
+            case .failure(let err):
+                return .failure(code: "invalid_url", message: err.message)
+            case .success(let url):
+                validatedURL = url
+            }
+        }
+
+        coordinator.openNewWindow(profileID: targetProfile.id, initialURL: validatedURL)
+        return .success(
+            "Opened \(targetProfile.name) window",
+            data: .object([
+                "profileID": .string(targetProfile.id.uuidString),
+                "name": .string(targetProfile.name),
+                "isDefault": .bool(targetProfile.isDefault),
+                "url": validatedURL.map { .string($0.absoluteString) } ?? .null
+            ])
+        )
+    }
+
+    private func executeListGameReminders(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator
+    ) -> AgentCommandOutcome {
+        let includeFired = args["include_fired"]?.boolValue ?? false
+        let reminders = coordinator.settings.gameReminders.filter { includeFired || $0.isPending }
+        let items = reminders.map(buildReminderJSON)
+        return .success(
+            "Listed \(items.count) game reminder\(items.count == 1 ? "" : "s").",
+            data: .object([
+                "maxReminders": .int(GameReminderStoreCodec.maxReminders),
+                "reminders": .array(items)
+            ])
+        )
+    }
+
+    private func executeSetGameReminder(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator,
+        currentTier: AgentPermissionLevel
+    ) -> AgentCommandOutcome {
+        guard let rawAction = args["action"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !rawAction.isEmpty else {
+            return .failure(code: "invalid_arguments", message: "action is required (set, remove, or clear).")
+        }
+
+        switch rawAction {
+        case "clear":
+            coordinator.clearAllGameReminders()
+            return .success(
+                "Cleared all game reminders",
+                data: .object(["remainingCount": .int(0)])
+            )
+
+        case "remove":
+            guard let rawGameID = args["game_id"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rawGameID.isEmpty else {
+                return .failure(code: "invalid_arguments", message: "game_id is required for action=remove.")
+            }
+            coordinator.removeGameReminder(gameID: rawGameID)
+            return .success(
+                "Removed game reminder",
+                data: .object([
+                    "gameID": .string(rawGameID),
+                    "remainingCount": .int(coordinator.settings.gameReminders.count)
+                ])
+            )
+
+        case "set":
+            guard let rawGameID = args["game_id"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rawGameID.isEmpty else {
+                return .failure(code: "invalid_arguments", message: "game_id is required for action=set.")
+            }
+            let cleanGameID = AgentSecurity.sanitizeWebText(rawGameID, maxLength: 80).text
+            guard !cleanGameID.isEmpty else {
+                return .failure(code: "invalid_arguments", message: "Invalid game_id.")
+            }
+
+            let matchedGame = coordinator.livePulseStore.snapshot.games.first(where: { $0.id == cleanGameID })
+
+            let resolvedLeague: SportsLeague
+            if let rawLeague = args["league"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+               !rawLeague.isEmpty {
+                guard let parsed = SportsLeague(rawValue: rawLeague) else {
+                    return .failure(code: "invalid_arguments", message: "Unsupported league '\(rawLeague)'.")
+                }
+                resolvedLeague = parsed
+            } else if let matchedGame {
+                resolvedLeague = matchedGame.league
+            } else {
+                return .failure(code: "invalid_arguments", message: "league is required when game_id is not in active scoreboard.")
+            }
+
+            let resolvedStartTime: Date
+            if let rawStart = args["start_time"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawStart.isEmpty {
+                guard let parsed = parseISO8601Timestamp(rawStart) else {
+                    return .failure(code: "invalid_arguments", message: "start_time must be a valid ISO-8601 timestamp.")
+                }
+                resolvedStartTime = parsed
+            } else if let matchedStart = matchedGame?.startTime {
+                resolvedStartTime = matchedStart
+            } else {
+                return .failure(code: "invalid_arguments", message: "start_time is required when game_id is not in active scoreboard.")
+            }
+
+            let rawMatchup = args["matchup"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedMatchup: String
+            if let rawMatchup, !rawMatchup.isEmpty {
+                resolvedMatchup = rawMatchup
+            } else if let matchedGame {
+                resolvedMatchup = "\(matchedGame.away.abbreviation) @ \(matchedGame.home.abbreviation)"
+            } else {
+                resolvedMatchup = resolvedLeague.displayName
+            }
+
+            let resolvedMode: GameReminderAction
+            if let rawMode = args["mode"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawMode.isEmpty {
+                guard let parsedMode = GameReminderAction(rawMode: rawMode) else {
+                    return .failure(code: "invalid_arguments", message: "mode must be 'notify_only' or 'auto_tune'.")
+                }
+                resolvedMode = parsedMode
+            } else {
+                resolvedMode = .notifyOnly
+            }
+
+            var resolvedServiceID: String?
+            if let rawService = args["service_id"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawService.isEmpty {
+                guard let svc = StreamingServiceCatalog.resolveService(identifierOrAlias: rawService) else {
+                    return .failure(code: "invalid_arguments", message: "Unknown service_id '\(rawService)'.")
+                }
+                resolvedServiceID = svc.id
+            }
+
+            var resolvedStreamURL: URL?
+            if let rawURL = args["stream_url"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawURL.isEmpty {
+                switch AgentSecurity.validateURL(rawURL, tier: currentTier) {
+                case .failure(let err):
+                    return .failure(code: "invalid_url", message: err.message)
+                case .success(let url):
+                    resolvedStreamURL = url
+                }
+            }
+
+            let leadSeconds: TimeInterval
+            if let rawLead = args["lead_time_seconds"] {
+                guard let intLead = rawLead.intValue, (0...1800).contains(intLead) else {
+                    return .failure(code: "invalid_arguments", message: "lead_time_seconds must be an integer between 0 and 1800.")
+                }
+                leadSeconds = TimeInterval(intLead)
+            } else {
+                leadSeconds = 0
+            }
+
+            guard let stored = coordinator.setGameReminder(
+                gameID: cleanGameID,
+                league: resolvedLeague,
+                matchup: resolvedMatchup,
+                startTime: resolvedStartTime,
+                action: resolvedMode,
+                serviceID: resolvedServiceID,
+                streamURL: resolvedStreamURL,
+                leadTimeSeconds: leadSeconds,
+                tier: currentTier
+            ) else {
+                return .failure(code: "invalid_arguments", message: "Unable to schedule game reminder.")
+            }
+
+            return .success(
+                stored.action == .autoTune
+                    ? "Auto-Tune Set: \(stored.matchup)"
+                    : "Reminder Set: \(stored.matchup)",
+                data: buildReminderJSON(stored)
+            )
+
+        default:
+            return .failure(code: "invalid_arguments", message: "Invalid set_game_reminder action '\(rawAction)'.")
+        }
+    }
+
+    private func executeToggleLiveChat(
+        args: [String: JSONValue],
+        coordinator: AppCoordinator
+    ) -> AgentCommandOutcome {
+        let winID = args["window_id"]?.stringValue
+        if let winID, resolveWindow(idString: winID, fallback: nil) == nil {
+            return .failure(code: "not_found", message: "Window '\(winID)' not found.")
+        }
+        guard let controller = resolveWindow(idString: winID, fallback: coordinator.commandTarget) else {
+            return .failure(code: "no_window", message: "No open GlassGrid You window.")
+        }
+        guard !controller.hasLiveFullscreenTab && !controller.isWindowInNativeFullScreen else {
+            return .failure(
+                code: "blocked_by_fullscreen",
+                message: "Cannot toggle Live Chat while a video is in WebKit fullscreen."
+            )
+        }
+
+        let targetVisible = args["enabled"]?.boolValue ?? !controller.isLiveChatDrawerVisible
+        controller.setLiveChatDrawerVisible(targetVisible)
+        let target = controller.activeLiveChatTarget
+        let chatURL = controller.currentLiveChatURL(darkMode: coordinator.settings.isEffectivelyDark)
+
+        return .success(
+            controller.isLiveChatDrawerVisible ? "Live Chat Drawer Shown" : "Live Chat Drawer Hidden",
+            data: .object([
+                "windowID": .string(controller.windowID.uuidString),
+                "visible": .bool(controller.isLiveChatDrawerVisible),
+                "platform": target.map { .string($0.platform.rawValue) } ?? .null,
+                "identifier": target.map { .string($0.identifier) } ?? .null,
+                "chatURL": chatURL.map { .string($0.absoluteString) } ?? .null
+            ])
+        )
+    }
+
+    private func buildReminderJSON(_ reminder: GameReminder) -> JSONValue {
+        let fmt = ISO8601DateFormatter()
+        fmt.formatOptions = [.withInternetDateTime]
+        return .object([
+            "id": .string(reminder.id.uuidString),
+            "gameID": .string(reminder.gameID),
+            "league": .string(reminder.league.rawValue),
+            "matchup": .string(reminder.matchup),
+            "startTime": .string(fmt.string(from: reminder.startTime)),
+            "triggerDate": .string(fmt.string(from: reminder.triggerDate)),
+            "action": .string(reminder.action.rawValue),
+            "serviceID": reminder.serviceID.map(JSONValue.string) ?? .null,
+            "streamURL": reminder.streamURLString.map(JSONValue.string) ?? .null,
+            "leadTimeSeconds": .int(Int(reminder.leadTimeSeconds.rounded())),
+            "isPending": .bool(reminder.isPending),
+            "firedAt": reminder.firedAt.map { .string(fmt.string(from: $0)) } ?? .null
+        ])
+    }
+
+    private func parseISO8601Timestamp(_ raw: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: raw) {
+            return date
+        }
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        return standard.date(from: raw)
+    }
+
     private func buildWorkspaceJSON(_ workspace: WindowWorkspace) -> JSONValue {
         let windowsJSON: [JSONValue] = workspace.windows.map { win in
             .object([
@@ -2536,6 +2857,8 @@ public final class AgentBridgeController: AgentCommandExecutor {
             "multiviewLayoutMode": .string((target?.multiviewLayoutMode ?? .auto).rawValue),
             "multiviewCount": .int(target?.multiviewTabIDs.count ?? 0),
             "anyTabInFullscreen": .bool(target?.hasLiveFullscreenTab ?? false),
+            "isLiveChatDrawerVisible": .bool(target?.isLiveChatDrawerVisible ?? false),
+            "activeProfileID": .string((target?.activeProfileID ?? StreamingProfileCatalog.defaultProfileID).uuidString),
             "sleepTimer": target?.sleepTimerOption.map { .string($0.rawValue) } ?? .null,
             "audioOutputName": .string(coordinator.currentAudioOutputName),
             "isAirPlayAudioActive": .bool(coordinator.isAirPlayAudioActive)

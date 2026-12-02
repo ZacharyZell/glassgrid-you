@@ -230,6 +230,32 @@ struct LivePulseTickerBar: View {
             for entry in otherBenchBigPlays.prefix(1) {
                 items.append(makePlayerRailItem(entry.player, isBench: true, idPrefix: "bench-big"))
             }
+
+            // Tier 5b: Upcoming Pregame Matchups (<= 3)
+            let upcomingPregame = snapshot.games
+                .filter { !snapshot.activeGameIDs.contains($0.id) && $0.status == .pregame && $0.startTime != nil }
+                .sorted { lhs, rhs in
+                    let lStart = lhs.startTime ?? .distantFuture
+                    let rStart = rhs.startTime ?? .distantFuture
+                    if lStart != rStart { return lStart < rStart }
+                    return store.leaguePriorityRank(for: lhs.league) < store.leaguePriorityRank(for: rhs.league)
+                }
+            for game in upcomingPregame.prefix(3) {
+                let startText = game.startTime?.formatted(date: .omitted, time: .shortened) ?? game.statusDetail
+                items.append(
+                    TickerRailItem(
+                        id: "game-pregame:\(game.id)",
+                        kind: .liveGame,
+                        badge: game.league.displayName,
+                        isBench: false,
+                        text: "\(game.away.abbreviation) @ \(game.home.abbreviation)",
+                        detail: startText.isEmpty ? nil : startText,
+                        isPositive: nil,
+                        targetTab: .scores,
+                        gameID: game.id
+                    )
+                )
+            }
         }
 
         // Tier 7: Markets (in-stream first, then Sport Priority, <= 4)
@@ -649,78 +675,90 @@ struct LivePulseTickerBar: View {
             .disabled(isFrozen)
             .help("Spoiler-Delayed Scoring Flash — Click to open Live Companion")
         } else if let item = activeRailItem {
-            Button {
-                controller.openLivePulseDrawer(tab: item.targetTab)
-            } label: {
-                HStack(spacing: 5) {
-                    if item.isBench {
-                        Text(item.badge)
-                            .font(AppFont.micro(weight: .bold, tabular: true))
-                            .foregroundStyle(AppleTheme.textSecondary)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, AppSpacing.xxs)
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(AppleTheme.textSecondary.opacity(0.35), lineWidth: 0.75)
-                            )
-                            .fixedSize()
-                            .layoutPriority(1)
-                    } else {
-                        Text(item.badge)
-                            .font(AppFont.micro(weight: .bold, tabular: true))
-                            .foregroundStyle(item.badge == "RZ" ? Color.white : AppleTheme.accentText)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, AppSpacing.xxs)
-                            .background(
-                                Capsule(style: .continuous)
-                                    .fill(item.badge == "RZ" ? AppleTheme.accentFill : AppleTheme.accentText.opacity(0.14))
-                            )
-                            .fixedSize()
-                            .layoutPriority(1)
-                    }
+            let matchedRailGame = item.gameID.flatMap { gid in
+                snapshot.games.first(where: { $0.id == gid })
+            }
+            HStack(spacing: AppSpacing.xs) {
+                Button {
+                    controller.openLivePulseDrawer(tab: item.targetTab)
+                } label: {
+                    HStack(spacing: 5) {
+                        if item.isBench {
+                            Text(item.badge)
+                                .font(AppFont.micro(weight: .bold, tabular: true))
+                                .foregroundStyle(AppleTheme.textSecondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, AppSpacing.xxs)
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(AppleTheme.textSecondary.opacity(0.35), lineWidth: 0.75)
+                                )
+                                .fixedSize()
+                                .layoutPriority(1)
+                        } else {
+                            Text(item.badge)
+                                .font(AppFont.micro(weight: .bold, tabular: true))
+                                .foregroundStyle(item.badge == "RZ" ? Color.white : AppleTheme.accentText)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, AppSpacing.xxs)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(item.badge == "RZ" ? AppleTheme.accentFill : AppleTheme.accentText.opacity(0.14))
+                                )
+                                .fixedSize()
+                                .layoutPriority(1)
+                        }
 
-                    Text(item.text)
-                        .font(AppFont.caption(weight: item.isBench ? .medium : .semibold, tabular: true))
-                        .foregroundStyle(tickerTextColor(for: item.isPositive, isBench: item.isBench))
-                        .lineLimit(1)
-                        .layoutPriority(0.8)
-
-                    if let detail = item.detail, !detail.isEmpty {
-                        Text("· \(detail)")
-                            .font(AppFont.caption(tabular: true))
-                            .foregroundStyle(AppleTheme.textSecondary)
+                        Text(item.text)
+                            .font(AppFont.caption(weight: item.isBench ? .medium : .semibold, tabular: true))
+                            .foregroundStyle(tickerTextColor(for: item.isPositive, isBench: item.isBench))
                             .lineLimit(1)
-                            .truncationMode(.tail)
-                            .layoutPriority(-1)
-                    }
+                            .layoutPriority(0.8)
 
-                    if railItems.count > 1 {
-                        Text("\((currentPageIndex % railItems.count) + 1)/\(railItems.count)")
-                            .font(AppFont.micro(weight: .medium, tabular: true))
-                            .foregroundStyle(AppleTheme.textMuted)
-                            .fixedSize()
-                            .layoutPriority(1)
+                        if let detail = item.detail, !detail.isEmpty {
+                            Text("· \(detail)")
+                                .font(AppFont.caption(tabular: true))
+                                .foregroundStyle(AppleTheme.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .layoutPriority(-1)
+                        }
+
+                        if railItems.count > 1 {
+                            Text("\((currentPageIndex % railItems.count) + 1)/\(railItems.count)")
+                                .font(AppFont.micro(weight: .medium, tabular: true))
+                                .foregroundStyle(AppleTheme.textMuted)
+                                .fixedSize()
+                                .layoutPriority(1)
+                        }
+                    }
+                    .id(item.id)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .move(edge: .bottom)),
+                        removal: .opacity.combined(with: .move(edge: .top))
+                    ))
+                    .padding(.horizontal, AppSpacing.md)
+                    .frame(height: 24)
+                    .frame(minWidth: 180, maxWidth: 480)
+                    .appleGlass(in: Capsule(style: .continuous), interactive: true)
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isFrozen)
+                .onHover { isRailHovered = $0 }
+                .help("Click to open \(item.targetTab.title) in Live Companion Drawer")
+                .contextMenu {
+                    if let matchedRailGame {
+                        menuBarPinContextMenuButton(for: matchedRailGame)
+                        if matchedRailGame.status == .pregame {
+                            Divider()
+                            gameReminderContextMenuItems(for: matchedRailGame)
+                        }
                     }
                 }
-                .id(item.id)
-                .transition(.asymmetric(
-                    insertion: .opacity.combined(with: .move(edge: .bottom)),
-                    removal: .opacity.combined(with: .move(edge: .top))
-                ))
-                .padding(.horizontal, AppSpacing.md)
-                .frame(height: 24)
-                .frame(minWidth: 180, maxWidth: 480)
-                .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                .contentShape(Capsule(style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(isFrozen)
-            .onHover { isRailHovered = $0 }
-            .help("Click to open \(item.targetTab.title) in Live Companion Drawer")
-            .contextMenu {
-                if let gameID = item.gameID,
-                   let game = snapshot.games.first(where: { $0.id == gameID }) {
-                    menuBarPinContextMenuButton(for: game)
+
+                if let matchedRailGame, matchedRailGame.status == .pregame {
+                    pregameReminderTickerPill(for: matchedRailGame)
                 }
             }
         } else if controller.settings.livePulseStreamFocusOnly {
@@ -1036,6 +1074,12 @@ struct LivePulseTickerBar: View {
                         .font(AppIconFont.xs)
                         .foregroundStyle(AppleTheme.accentText)
                 }
+                if game.status == .pregame,
+                   let reminder = controller.coordinator?.reminder(forGameID: game.id) {
+                    Image(systemName: reminder.action == .autoTune ? "play.tv.fill" : "bell.fill")
+                        .font(AppIconFont.xs)
+                        .foregroundStyle(AppleTheme.accentText)
+                }
             }
             .padding(.horizontal, AppSpacing.md)
             .padding(.vertical, 5)
@@ -1048,6 +1092,86 @@ struct LivePulseTickerBar: View {
         .buttonStyle(.plain)
         .contextMenu {
             menuBarPinContextMenuButton(for: game)
+            if game.status == .pregame {
+                Divider()
+                gameReminderContextMenuItems(for: game)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pregameReminderTickerPill(for game: LiveGame) -> some View {
+        let activeReminder = controller.coordinator?.reminder(forGameID: game.id)
+        let isAutoTune = activeReminder?.action == .autoTune
+        let hasReminder = activeReminder != nil
+
+        Menu {
+            gameReminderContextMenuItems(for: game)
+        } label: {
+            Image(systemName: isAutoTune ? "play.tv.fill" : (hasReminder ? "bell.fill" : "bell"))
+                .font(AppIconFont.xs(weight: .semibold))
+                .foregroundStyle(hasReminder ? Color.white : AppleTheme.accentText)
+                .frame(width: 24, height: 24)
+                .background(
+                    Circle()
+                        .fill(hasReminder ? AppleTheme.accentFill : Color.clear)
+                )
+                .appleGlass(
+                    in: Circle(),
+                    tint: hasReminder ? AppleTheme.accentText.opacity(0.24) : nil,
+                    interactive: true
+                )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(isFrozen)
+        .help(hasReminder ? "Game-Start Reminder Active — Click to change or remove" : "Remind or Auto-Tune at Game Start")
+    }
+
+    @ViewBuilder
+    private func gameReminderContextMenuItems(for game: LiveGame) -> some View {
+        let activeReminder = controller.coordinator?.reminder(forGameID: game.id)
+
+        Button {
+            _ = controller.coordinator?.setGameReminder(
+                game: game,
+                action: .notifyOnly,
+                serviceID: nil,
+                streamURL: nil,
+                leadTimeSeconds: 0
+            )
+        } label: {
+            if activeReminder?.action == .notifyOnly {
+                Label("Remind at Start", systemImage: "checkmark")
+            } else {
+                Label("Remind at Start", systemImage: "bell.fill")
+            }
+        }
+
+        Button {
+            _ = controller.coordinator?.setGameReminder(
+                game: game,
+                action: .autoTune,
+                serviceID: nil,
+                streamURL: nil,
+                leadTimeSeconds: 0
+            )
+        } label: {
+            if activeReminder?.action == .autoTune {
+                Label("Auto-Tune at Start", systemImage: "checkmark")
+            } else {
+                Label("Auto-Tune at Start", systemImage: "play.tv.fill")
+            }
+        }
+
+        if activeReminder != nil {
+            Divider()
+            Button(role: .destructive) {
+                controller.coordinator?.removeGameReminder(gameID: game.id)
+            } label: {
+                Label("Remove Reminder", systemImage: "bell.slash")
+            }
         }
     }
 

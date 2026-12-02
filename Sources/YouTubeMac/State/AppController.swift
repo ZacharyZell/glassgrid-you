@@ -19,6 +19,7 @@ public final class AppController {
     public let windowID: UUID
     public let isPrimaryWindow: Bool
     public let settings: AppSettings
+    public private(set) var activeProfileID: UUID
     public var tabs: [BrowserTab] = []
     public var selectedTabID: UUID
     public var closedTabURLs: [URL] = []
@@ -94,6 +95,8 @@ public final class AppController {
     }
     public var isLivePulseDrawerVisible: Bool = false
     public var livePulseDrawerWidth: CGFloat = LivePulseLayout.drawerDefaultWidth
+    public var isLiveChatDrawerVisible: Bool = false
+    public var liveChatDrawerWidth: CGFloat = LiveChatLayout.defaultWidth
     public var windowContentWidth: CGFloat = 1280
 
     @ObservationIgnored
@@ -262,6 +265,7 @@ public final class AppController {
         windowID: UUID = UUID(),
         isPrimaryWindow: Bool = true,
         launchRequest: WindowLaunchRequest = .standard,
+        initialProfileID: UUID = StreamingProfileCatalog.defaultProfileID,
         coordinator: AppCoordinator? = nil,
         settings: AppSettings? = nil
     ) {
@@ -270,11 +274,22 @@ public final class AppController {
         self.isPrimaryWindow = isPrimaryWindow
         self.coordinator = coordinator
         self.settings = resolvedSettings
+        let requestedProfileID: UUID?
+        if case .workspaceWindow(let snap, _) = launchRequest, let snapProfileID = snap.profileID {
+            requestedProfileID = snapProfileID
+        } else {
+            requestedProfileID = initialProfileID
+        }
+        self.activeProfileID = StreamingProfileCatalog.resolve(
+            id: requestedProfileID,
+            in: resolvedSettings.streamingProfiles
+        ).id
         self.isSidebarVisible = resolvedSettings.isSidebarVisible
         self.isCompactHeaderActive = resolvedSettings.compactHeaderMode
         self.isLivePulseTickerVisible = resolvedSettings.livePulseEnabled && resolvedSettings.livePulseShowTicker
         self.isLivePulseDrawerVisible = resolvedSettings.livePulseShowDrawer
         self.livePulseDrawerWidth = LivePulseLayout.clampDrawerWidth(CGFloat(resolvedSettings.livePulseDrawerWidth))
+        self.liveChatDrawerWidth = LiveChatLayout.clampWidth(CGFloat(resolvedSettings.liveChatDrawerWidth))
         self.fallbackFloatingMiniPlayer = coordinator == nil
             ? FloatingMiniPlayerController(
                 initialSavedFrame: resolvedSettings.savedMiniPlayerFrame,
@@ -2777,7 +2792,7 @@ public final class AppController {
 
         let resetGen = coordinator?.resetGeneration(for: service.id) ?? 0
         let now = Date()
-        let rawCookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        let rawCookies = await activeWebsiteDataStore.httpCookieStore.allCookies()
         guard !Task.isCancelled, (coordinator?.resetGeneration(for: service.id) ?? 0) == resetGen else {
             return false
         }
@@ -4033,11 +4048,12 @@ public final class AppController {
 
         let openingSidebar = !isSidebarVisible
         if openingSidebar,
-           isLivePulseDrawerVisible,
+           (isLivePulseDrawerVisible || isLiveChatDrawerVisible),
            LivePulseLayout.shouldAutoCollapseSidebar(windowWidth: windowContentWidth) {
             guard !hasLiveFullscreenTab else { return }
             withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
                 isLivePulseDrawerVisible = false
+                isLiveChatDrawerVisible = false
             }
             settings.livePulseShowDrawer = false
             coordinator?.livePulseStore.reconcileLifecycle()
@@ -4170,11 +4186,223 @@ public final class AppController {
         }
 
         withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+            isLiveChatDrawerVisible = false
             isLivePulseDrawerVisible = true
         }
         settings.livePulseShowDrawer = true
         syncLivePulseStreamSignals()
         coordinator?.livePulseStore.reconcileLifecycle()
+    }
+
+    // MARK: - Multi-Account Streaming Profiles & Live Chat Drawer
+
+    public var activeProfile: StreamingProfile {
+        StreamingProfileCatalog.resolve(id: activeProfileID, in: settings.streamingProfiles)
+    }
+
+    public var activeWebsiteDataStore: WKWebsiteDataStore {
+        if let coordinator {
+            return coordinator.dataStore(for: activeProfileID)
+        }
+        let resolved = activeProfile
+        if resolved.isDefault || StreamingProfileCatalog.isAllZeroUUID(resolved.id) {
+            return .default()
+        }
+        return WKWebsiteDataStore(forIdentifier: resolved.id)
+    }
+
+    @discardableResult
+    public func switchProfile(to profileID: UUID) -> Bool {
+        guard !hasLiveFullscreenTab,
+              !floatingMiniPlayer.hasLiveFullscreenTab,
+              !isWindowInNativeFullScreen,
+              mainWindow?.styleMask.contains(.fullScreen) != true else {
+            showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before switching profiles")
+            return false
+        }
+
+        let targetProfile = StreamingProfileCatalog.resolve(id: profileID, in: settings.streamingProfiles)
+        if targetProfile.id == activeProfileID {
+            return true
+        }
+
+        if isMiniPlayer {
+            dockMiniPlayer(selectTab: false, focusMain: false)
+            if isMiniPlayer {
+                return false
+            }
+        }
+
+        // Close Live Chat cleanly before changing the active WebKit store.
+        if isLiveChatDrawerVisible {
+            isLiveChatDrawerVisible = false
+        }
+
+        let wasMultiview = isMultiviewActive
+        let prevMultiviewLayout = multiviewLayoutMode
+        let prevSplitRatios = multiviewSplitRatios
+        let prevAudioID = multiviewAudioTabID
+        let prevSelectedID = selectedTabID
+        let capturedTabs: [(url: URL, title: String, mode: TabRoutingMode, wasSelected: Bool, multiviewIndex: Int?, wasAudio: Bool)] = tabs.map { tab in
+            (
+                url: tab.pendingLazyURL ?? tab.url,
+                title: tab.title,
+                mode: tab.routingMode,
+                wasSelected: tab.id == prevSelectedID,
+                multiviewIndex: wasMultiview ? multiviewTabIDs.firstIndex(of: tab.id) : nil,
+                wasAudio: wasMultiview && tab.id == prevAudioID
+            )
+        }
+
+        cancelAllBackgroundTasks()
+        pendingWatchPartySeeks.removeAll()
+        for tab in tabs {
+            tab.teardown()
+        }
+        tabs.removeAll()
+        multiviewTabIDs.removeAll()
+        multiviewAudioTabID = nil
+        soloMultiviewTabID = nil
+        multiviewCustomVolumes.removeAll()
+
+        activeProfileID = targetProfile.id
+
+        let pendingSync = initialThemeCookieSyncTask
+        var recreatedTabs: [BrowserTab] = []
+        var selectedRecreatedID: UUID?
+        var multiviewSlots: [(slot: Int, id: UUID)] = []
+        var recreatedAudioID: UUID?
+
+        if capturedTabs.isEmpty {
+            let fallbackTab = makeTab(url: settings.startupDestination.url, deferInitialLoad: pendingSync != nil)
+            recreatedTabs.append(fallbackTab)
+            selectedRecreatedID = fallbackTab.id
+        } else {
+            for snap in capturedTabs {
+                let isSelected = snap.wasSelected || (wasMultiview && snap.multiviewIndex != nil)
+                let newTab = makeTab(
+                    url: snap.url,
+                    initialTitle: snap.title,
+                    routingMode: snap.mode,
+                    deferInitialLoad: isSelected && pendingSync != nil,
+                    lazyLoad: !isSelected
+                )
+                recreatedTabs.append(newTab)
+                if snap.wasSelected {
+                    selectedRecreatedID = newTab.id
+                }
+                if let mvSlot = snap.multiviewIndex {
+                    multiviewSlots.append((mvSlot, newTab.id))
+                }
+                if snap.wasAudio {
+                    recreatedAudioID = newTab.id
+                }
+                if isSelected, let pendingSync {
+                    let loadURL = snap.url
+                    Task { @MainActor [weak newTab] in
+                        await pendingSync.value
+                        newTab?.load(loadURL)
+                    }
+                }
+            }
+        }
+
+        tabs = recreatedTabs
+        selectedTabID = selectedRecreatedID ?? recreatedTabs.first?.id ?? UUID()
+
+        if wasMultiview && multiviewSlots.count >= 2 {
+            let orderedIDs = multiviewSlots.sorted { $0.slot < $1.slot }.map(\.id)
+            multiviewLayoutMode = prevMultiviewLayout
+            multiviewSplitRatios = prevSplitRatios
+            enterMultiview(with: orderedIDs)
+            if let recreatedAudioID, multiviewTabIDs.contains(recreatedAudioID) {
+                focusMultiviewAudio(tabID: recreatedAudioID, showFeedback: false)
+            }
+        } else {
+            syncOmniboxToSelectedTab()
+            syncBackForwardGestures()
+        }
+
+        scheduleSessionSave()
+        syncLivePulseStreamSignals()
+        showHUD(icon: targetProfile.symbolName, message: "Profile: \(targetProfile.name)")
+        return true
+    }
+
+    func reconcileActiveProfileIfNeeded() {
+        let resolved = StreamingProfileCatalog.resolve(id: activeProfileID, in: settings.streamingProfiles)
+        if resolved.id != activeProfileID {
+            _ = switchProfile(to: resolved.id)
+        }
+    }
+
+    public var activeLiveChatTarget: LiveChatTarget? {
+        guard let targetTab = activeMediaTab ?? selectedTab else { return nil }
+        let targetURL = targetTab.pendingLazyURL ?? targetTab.url
+        return LiveChatURLBuilder.resolveTarget(for: targetURL, title: effectiveTitle(for: targetTab))
+    }
+
+    public func currentLiveChatURL(darkMode: Bool? = nil) -> URL? {
+        let isDark = darkMode ?? settings.isEffectivelyDark
+        return activeLiveChatTarget?.chatURL(darkMode: isDark)
+    }
+
+    public func toggleLiveChatDrawer() {
+        setLiveChatDrawerVisible(!isLiveChatDrawerVisible)
+    }
+
+    public func setLiveChatDrawerVisible(_ visible: Bool) {
+        guard !hasLiveFullscreenTab && !isWindowInNativeFullScreen else { return }
+        guard isLiveChatDrawerVisible != visible else { return }
+
+        if visible {
+            if isLivePulseDrawerVisible {
+                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                    isLivePulseDrawerVisible = false
+                }
+                settings.livePulseShowDrawer = false
+                coordinator?.livePulseStore.reconcileLifecycle()
+            }
+            if LivePulseLayout.shouldAutoCollapseSidebar(windowWidth: windowContentWidth) && isSidebarVisible {
+                if sidebarVisibleBeforeLiveDrawer == nil {
+                    sidebarVisibleBeforeLiveDrawer = true
+                }
+                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                    isSidebarVisible = false
+                }
+                settings.isSidebarVisible = false
+            }
+            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                isLiveChatDrawerVisible = true
+            }
+        } else {
+            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                isLiveChatDrawerVisible = false
+            }
+            let shouldRestoreSidebar = sidebarVisibleBeforeLiveDrawer == true
+            sidebarVisibleBeforeLiveDrawer = nil
+            if shouldRestoreSidebar && !isSidebarVisible {
+                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                    isSidebarVisible = true
+                }
+                settings.isSidebarVisible = true
+            }
+        }
+    }
+
+    public func updateLiveChatDrawerWidth(_ width: CGFloat) {
+        guard !hasLiveFullscreenTab else { return }
+        let clamped = LiveChatLayout.clampWidth(width)
+        guard abs(liveChatDrawerWidth - clamped) >= 0.5 else { return }
+        liveChatDrawerWidth = clamped
+        settings.liveChatDrawerWidth = Double(clamped)
+    }
+
+    public func resetLiveChatDrawerWidth() {
+        guard !hasLiveFullscreenTab else { return }
+        liveChatDrawerWidth = LiveChatLayout.defaultWidth
+        settings.liveChatDrawerWidth = Double(LiveChatLayout.defaultWidth)
+        showHUD(icon: "arrow.counterclockwise", message: "Chat Width Reset")
     }
 
     public func updateLivePulseDrawerWidth(_ width: CGFloat) {
@@ -4234,6 +4462,7 @@ public final class AppController {
                     settings.isSidebarVisible = false
                 }
                 withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
+                    isLiveChatDrawerVisible = false
                     isLivePulseDrawerVisible = true
                 }
             } else {
@@ -5246,6 +5475,35 @@ public final class AppController {
                 keywords: "restore import sync bundle glassgrid multi mac",
                 systemImage: "square.and.arrow.down",
                 isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .toggleLiveChat,
+                title: isLiveChatDrawerVisible ? "Hide Live Chat" : "Show Live Chat",
+                keywords: "live chat youtube twitch popout drawer comments",
+                systemImage: "bubble.left.and.bubble.right",
+                shortcutHint: "⌘⌥U",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .newWindowWithProfile,
+                title: "New Window with Next Profile",
+                keywords: "profile account window new isolated",
+                systemImage: "person.badge.plus",
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .switchWindowProfile,
+                title: "Cycle Streaming Profile (Current Window)",
+                keywords: "profile account switch default isolated",
+                systemImage: activeProfile.symbolName,
+                isFeaturedWhenEmpty: false
+            ),
+            CommandPaletteActionDescriptor(
+                action: .manageGameReminders,
+                title: "Manage Game-Start Reminders",
+                keywords: "game reminder auto tune notify sports pregame",
+                systemImage: "bell.badge",
+                isFeaturedWhenEmpty: false
             )
         ])
 
@@ -5262,6 +5520,7 @@ public final class AppController {
             bookmarks: settings.videoBookmarks,
             recentStreams: settings.channelSurfHistory,
             enabledServices: settings.enabledStreamingServices,
+            profiles: settings.streamingProfiles,
             isMultiviewActive: isMultiviewActive,
             canAddMultiviewTile: canAddMultiviewTile,
             actions: actions,
@@ -5290,6 +5549,10 @@ public final class AppController {
 
         case .launchWorkspace(let workspaceID):
             _ = coordinator?.launchWorkspace(id: workspaceID)
+            focusActiveWebView()
+
+        case .switchWindowProfile(let profileID):
+            _ = switchProfile(to: profileID)
             focusActiveWebView()
 
         case .openPinnedFolder(let folderID):
@@ -5478,6 +5741,24 @@ public final class AppController {
             case .openQuickChannelSurf:
                 presentQuickChannelSurf()
                 return
+            case .toggleLiveChat:
+                toggleLiveChatDrawer()
+            case .newWindowWithProfile:
+                let profiles = settings.streamingProfiles
+                let nextProfile = profiles.first(where: { $0.id != activeProfileID }) ?? activeProfile
+                coordinator?.openNewWindow(profileID: nextProfile.id)
+                return
+            case .switchWindowProfile:
+                let profiles = settings.streamingProfiles
+                if let currentIdx = profiles.firstIndex(where: { $0.id == activeProfileID }),
+                   profiles.count > 1 {
+                    let nextIdx = (currentIdx + 1) % profiles.count
+                    _ = switchProfile(to: profiles[nextIdx].id)
+                } else {
+                    showHUD(icon: activeProfile.symbolName, message: "Only Default Profile Configured")
+                }
+            case .manageGameReminders:
+                openLivePulseDrawer(tab: .scores)
             }
             focusActiveWebView()
         }
@@ -6319,7 +6600,7 @@ public final class AppController {
     // MARK: - Cache & Account Data
 
     public func clearWebCache() async {
-        let store = WKWebsiteDataStore.default()
+        let store = activeWebsiteDataStore
         let cacheTypes: Set<String> = [
             WKWebsiteDataTypeDiskCache,
             WKWebsiteDataTypeMemoryCache,
@@ -6345,7 +6626,7 @@ public final class AppController {
             exitMultiview(focusTabID: selectedTabID, showFeedback: false)
         }
 
-        let store = WKWebsiteDataStore.default()
+        let store = activeWebsiteDataStore
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
         let records = await store.dataRecords(ofTypes: allTypes)
         await store.removeData(ofTypes: allTypes, for: records)
@@ -7080,6 +7361,8 @@ public final class AppController {
             initialURL: url,
             initialTitle: initialTitle,
             routingMode: routingMode,
+            profileID: activeProfileID,
+            websiteDataStore: activeWebsiteDataStore,
             initialConfig: initialConfig,
             deferInitialLoad: deferInitialLoad,
             lazyLoad: lazyLoad,

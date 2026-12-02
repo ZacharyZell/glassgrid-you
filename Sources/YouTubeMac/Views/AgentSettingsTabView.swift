@@ -150,48 +150,61 @@ struct AgentSettingsTabView: View {
 
     @ViewBuilder
     private func streamDeckPluginRow(settings: AppSettings) -> some View {
+        let isBundled = OneShotPluginInstaller.hasBundledStreamDeckPlugin
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             HStack(spacing: AppSpacing.md) {
                 VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                     HStack(spacing: AppSpacing.sm) {
                         Text("Elgato Stream Deck")
                             .font(AppFont.body)
-                        pluginStatusPill(streamDeckStatus, installedTitle: "Installed")
+                        if isBundled || streamDeckStatus != .notInstalled {
+                            pluginStatusPill(streamDeckStatus, installedTitle: "Installed")
+                        } else {
+                            notBundledStatusPill
+                        }
                     }
-                    Text("11 Actions & Dial · Auto-connects")
+                    Text(isBundled ? "11 Actions & Dial · Auto-connects" : "Not bundled in this build · 11 Actions & Dial")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
 
                 Spacer(minLength: 8)
 
-                Button("Reveal") {
-                    let outcome = OneShotPluginInstaller.revealStreamDeckPlugin()
-                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
-                }
-                .controlSize(.small)
-                .fixedSize()
-
-                Button(pluginInstallButtonTitle(for: streamDeckStatus, defaultTitle: "Install")) {
-                    let didEnableControl = !settings.agentControlEnabled
-                    let didEnableHTTP = !settings.agentHTTPServerEnabled
-                    if didEnableControl {
-                        settings.agentControlEnabled = true
+                if isBundled {
+                    Button("Reveal") {
+                        let outcome = OneShotPluginInstaller.revealStreamDeckPlugin()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
                     }
-                    if didEnableHTTP {
-                        settings.agentHTTPServerEnabled = true
-                    }
-                    bridge.reconcileServerState()
+                    .controlSize(.small)
+                    .fixedSize()
 
-                    let outcome = OneShotPluginInstaller.installStreamDeckPlugin(
-                        didAutoEnableAutomation: didEnableControl,
-                        didAutoEnableHTTP: didEnableHTTP
-                    )
-                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
-                    refreshAllPluginStatuses()
+                    Button(pluginInstallButtonTitle(for: streamDeckStatus, defaultTitle: "Install")) {
+                        let didEnableControl = !settings.agentControlEnabled
+                        let didEnableHTTP = !settings.agentHTTPServerEnabled
+                        if didEnableControl {
+                            settings.agentControlEnabled = true
+                        }
+                        if didEnableHTTP {
+                            settings.agentHTTPServerEnabled = true
+                        }
+                        bridge.reconcileServerState()
+
+                        let outcome = OneShotPluginInstaller.installStreamDeckPlugin(
+                            didAutoEnableAutomation: didEnableControl,
+                            didAutoEnableHTTP: didEnableHTTP
+                        )
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                } else {
+                    Button("Download…") {
+                        NSWorkspace.shared.open(PluginDistributionCatalog.streamDeckDownloadURL)
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
                 }
-                .controlSize(.small)
-                .fixedSize()
             }
 
             if case .conflict(let path, let detail) = streamDeckStatus {
@@ -209,43 +222,56 @@ struct AgentSettingsTabView: View {
 
     @ViewBuilder
     private func raycastScriptsRow(settings: AppSettings) -> some View {
+        let isBundled = OneShotPluginInstaller.hasBundledRaycastScriptPack
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             HStack(spacing: AppSpacing.md) {
                 VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                     HStack(spacing: AppSpacing.sm) {
                         Text("Raycast Script Pack")
                             .font(AppFont.body)
-                        pluginStatusPill(raycastStatus, installedTitle: "Installed")
+                        if isBundled || raycastStatus != .notInstalled {
+                            pluginStatusPill(raycastStatus, installedTitle: "Installed")
+                        } else {
+                            notBundledStatusPill
+                        }
                     }
-                    Text("8 Commands · Zero dependencies")
+                    Text(isBundled ? "8 Commands · Zero dependencies" : "Not bundled in this build · 8 Commands")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
 
                 Spacer(minLength: 8)
 
-                Button("Folder") {
-                    let outcome = OneShotPluginInstaller.openRaycastScriptsFolder()
-                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
-                }
-                .controlSize(.small)
-                .fixedSize()
-
-                Button(pluginInstallButtonTitle(for: raycastStatus, defaultTitle: "Install")) {
-                    let didEnableControl = !settings.agentControlEnabled
-                    if didEnableControl {
-                        settings.agentControlEnabled = true
+                if isBundled {
+                    Button("Folder") {
+                        let outcome = OneShotPluginInstaller.openRaycastScriptsFolder()
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
                     }
-                    bridge.reconcileServerState()
+                    .controlSize(.small)
+                    .fixedSize()
 
-                    let outcome = OneShotPluginInstaller.installRaycastScriptPack(
-                        didAutoEnableAutomation: didEnableControl
-                    )
-                    showPluginFeedback(outcome.message, isError: !outcome.succeeded)
-                    refreshAllPluginStatuses()
+                    Button(pluginInstallButtonTitle(for: raycastStatus, defaultTitle: "Install")) {
+                        let didEnableControl = !settings.agentControlEnabled
+                        if didEnableControl {
+                            settings.agentControlEnabled = true
+                        }
+                        bridge.reconcileServerState()
+
+                        let outcome = OneShotPluginInstaller.installRaycastScriptPack(
+                            didAutoEnableAutomation: didEnableControl
+                        )
+                        showPluginFeedback(outcome.message, isError: !outcome.succeeded)
+                        refreshAllPluginStatuses()
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                } else {
+                    Button("Download…") {
+                        NSWorkspace.shared.open(PluginDistributionCatalog.raycastScriptsDownloadURL)
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
                 }
-                .controlSize(.small)
-                .fixedSize()
             }
 
             if case .conflict(_, let detail) = raycastStatus {
@@ -346,6 +372,21 @@ struct AgentSettingsTabView: View {
         case .updateAvailable: return "Update"
         default: return defaultTitle
         }
+    }
+
+    @ViewBuilder
+    private var notBundledStatusPill: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(AppleTheme.textSecondary.opacity(0.6))
+                .frame(width: 6, height: 6)
+            Text("Not Bundled")
+                .font(AppFont.micro(weight: .medium))
+                .foregroundStyle(AppleTheme.textSecondary)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(Color.primary.opacity(0.06), in: Capsule(style: .continuous))
     }
 
     @ViewBuilder

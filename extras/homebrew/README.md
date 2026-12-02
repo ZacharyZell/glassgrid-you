@@ -1,19 +1,18 @@
 # Homebrew Tap & Source-Build Guide for GlassGrid You
 
-This directory contains the Homebrew template for **GlassGrid You** (`v1.7.0`), licensed under the **MIT License**.
+This directory contains the Homebrew template for **GlassGrid You** (`v1.8.0`), licensed under the **MIT License**.
 
 ## Polar `$12` Signed `.dmg` vs. MIT Source Formula
 
 GlassGrid You uses a transparent dual distribution model:
 
 1. **Public MIT Source Formula (`glassgrid-you.rb` — Recommended for Public Tap):**
-   - Compiles **GlassGrid You** locally on the user's Mac directly from the MIT-licensed GitHub release tarball (`https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz`; compute its SHA-256 after pushing `v1.7.0` with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz | shasum -a 256`).
+   - Compiles **GlassGrid You** locally on the user's Mac directly from the MIT-licensed GitHub release tarball (`https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz`; compute its SHA-256 after pushing `v1.8.0` with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz | shasum -a 256`).
    - Preserves **100% of features** from the MIT source tree while **not bypassing** the `$12` Polar checkout for the pre-built, Developer ID–signed, Apple-notarized `.dmg`.
-   - Requires Xcode 16+ (Swift 6.0) and Node 20+ (to bundle the embedded Stream Deck plugin during `./scripts/bundle.sh`).
-   - Note on SwiftPM `Sparkle` dependency: because Swift Package Manager resolves `sparkle-project/Sparkle` from GitHub during the first build, Homebrew's strict build sandbox may block network access unless the tap formula vendors Sparkle or the user installs with `HOMEBREW_NO_SANDBOX=1` (or runs `./scripts/bundle.sh` directly from a git clone).
+   - Requires Xcode 16+ (Swift 6.0) only — **zero Node.js build dependency** (`SKIP_BUNDLED_PLUGINS=1`) and **100% offline sandbox-clean** thanks to Homebrew's pre-fetched `resource "sparkle"` (`Sparkle.xcframework` `2.10.1`) wired via `GLASSGRID_SPARKLE_LOCAL_PATH=Vendor/Sparkle/Sparkle.xcframework`.
 
 2. **Optional Direct `.dmg` Cask (Maintainer / Private Tap Only):**
-   - **Do NOT publish** a public Cask pointing at `https://updates.glassgridyou.com/GlassGrid-You-1.7.0.dmg` if you intend to keep the signed & notarized `.dmg` gated behind Polar's `$12` one-time checkout (`https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb`).
+   - **Do NOT publish** a public Cask pointing at `https://updates.glassgridyou.com/GlassGrid-You-1.8.0.dmg` if you intend to keep the signed & notarized `.dmg` gated behind Polar's `$12` one-time checkout (`https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb`).
    - Only publish a Cask if you decide to make the signed `.dmg` free/open-access or use a private tap for paying customers.
 
 ## Publishing `ZacharyZell/homebrew-tap`
@@ -29,10 +28,10 @@ GlassGrid You uses a transparent dual distribution model:
    ruby -c homebrew-tap/Formula/glassgrid-you.rb
    brew audit --strict --formula homebrew-tap/Formula/glassgrid-you.rb
    ```
-4. Push `homebrew-tap` to GitHub. Users on macOS 14+ with Xcode 16+ can then build from MIT source with:
+4. Push `homebrew-tap` to GitHub. Users on macOS 14+ with Xcode 16+ can then build cleanly inside Homebrew's default sandbox with:
    ```bash
    brew tap ZacharyZell/tap
-   HOMEBREW_NO_SANDBOX=1 brew install glassgrid-you
+   brew install glassgrid-you
    ```
 
 ## Updating for Future Releases
@@ -50,8 +49,8 @@ If you ever distribute the signed & Apple-notarized `.dmg` publicly via Homebrew
 
 ```ruby
 cask "glassgrid-you" do
-  version "1.7.0"
-  sha256 "2dc2b3280c21a2918e83219ea9da56bdb52b44dcead4300189b060b875eac6ea"
+  version "1.8.0"
+  sha256 "e4865ca45b9cc0eb656b37636ac0002c5fb46bcc8d4f5b6596594dafed375aee"
 
   url "https://updates.glassgridyou.com/GlassGrid-You-#{version}.dmg",
       verified: "updates.glassgridyou.com/"

@@ -7,9 +7,10 @@ cd "$ROOT_DIR"
 APP_NAME="GlassGrid You"
 EXECUTABLE_NAME="GlassGridYou"
 BUNDLE_ID="com.glassgridyou.mac"
-APP_VERSION="${APP_VERSION:-1.7.0}"
-APP_BUILD="${APP_BUILD:-13}"
+APP_VERSION="${APP_VERSION:-1.8.0}"
+APP_BUILD="${APP_BUILD:-14}"
 SKIP_INSTALL="${SKIP_INSTALL:-0}"
+SKIP_BUNDLED_PLUGINS="${SKIP_BUNDLED_PLUGINS:-0}"
 ENABLE_HARDENED_RUNTIME="${ENABLE_HARDENED_RUNTIME:-0}"
 CODESIGN_WAS_EXPLICIT=0
 if [[ -n "${CODESIGN_IDENTITY+x}" && -n "${CODESIGN_IDENTITY}" ]]; then
@@ -49,9 +50,38 @@ if [[ ! -f "$CLI_BIN" ]]; then
     exit 1
 fi
 
-SPARKLE_FRAMEWORK="$(find "$ROOT_DIR/.build/artifacts" -path "*/Sparkle.xcframework/macos-*/Sparkle.framework" -type d -print -quit 2>/dev/null || true)"
+SPARKLE_FRAMEWORK=""
+if [[ -n "${SPARKLE_FRAMEWORK_PATH:-}" ]]; then
+    CANDIDATE_SPARKLE="$SPARKLE_FRAMEWORK_PATH"
+    if [[ "$CANDIDATE_SPARKLE" != /* ]]; then
+        CANDIDATE_SPARKLE="$ROOT_DIR/$CANDIDATE_SPARKLE"
+    fi
+    if [[ -d "$CANDIDATE_SPARKLE" ]]; then
+        SPARKLE_FRAMEWORK="$CANDIDATE_SPARKLE"
+    fi
+fi
+
+if [[ -z "$SPARKLE_FRAMEWORK" && -n "${GLASSGRID_SPARKLE_LOCAL_PATH:-}" ]]; then
+    LOCAL_SPARKLE_ROOT="$GLASSGRID_SPARKLE_LOCAL_PATH"
+    if [[ "$LOCAL_SPARKLE_ROOT" != /* ]]; then
+        LOCAL_SPARKLE_ROOT="$ROOT_DIR/$LOCAL_SPARKLE_ROOT"
+    fi
+    if [[ -d "$LOCAL_SPARKLE_ROOT" && "$(basename "$LOCAL_SPARKLE_ROOT")" == "Sparkle.framework" ]]; then
+        SPARKLE_FRAMEWORK="$LOCAL_SPARKLE_ROOT"
+    elif [[ -d "$LOCAL_SPARKLE_ROOT" ]]; then
+        SPARKLE_FRAMEWORK="$(find "$LOCAL_SPARKLE_ROOT" -path "*/macos-*/Sparkle.framework" -type d -print -quit 2>/dev/null || true)"
+        if [[ -z "$SPARKLE_FRAMEWORK" ]]; then
+            SPARKLE_FRAMEWORK="$(find "$LOCAL_SPARKLE_ROOT" -path "*/Sparkle.xcframework/macos-*/Sparkle.framework" -type d -print -quit 2>/dev/null || true)"
+        fi
+    fi
+fi
+
+if [[ -z "$SPARKLE_FRAMEWORK" ]]; then
+    SPARKLE_FRAMEWORK="$(find "$ROOT_DIR/.build/artifacts" -path "*/Sparkle.xcframework/macos-*/Sparkle.framework" -type d -print -quit 2>/dev/null || true)"
+fi
+
 if [[ -z "$SPARKLE_FRAMEWORK" || ! -d "$SPARKLE_FRAMEWORK" ]]; then
-    echo "Error: Sparkle.framework not found under $ROOT_DIR/.build/artifacts" >&2
+    echo "Error: Sparkle.framework not found (checked SPARKLE_FRAMEWORK_PATH, GLASSGRID_SPARKLE_LOCAL_PATH, and $ROOT_DIR/.build/artifacts)" >&2
     exit 1
 fi
 
@@ -62,24 +92,26 @@ if [[ ! -f "$FONT_DIR/InterVariable.ttf" || ! -f "$FONT_DIR/OFL.txt" ]]; then
 fi
 
 SKIP_PLUGIN_PACKAGE="${SKIP_PLUGIN_PACKAGE:-0}"
-if [[ "$SKIP_PLUGIN_PACKAGE" != "1" ]]; then
-    if [[ ! -x "$ROOT_DIR/scripts/package-plugins.sh" ]]; then
-        echo "Error: Missing executable $ROOT_DIR/scripts/package-plugins.sh" >&2
+if [[ "$SKIP_BUNDLED_PLUGINS" != "1" ]]; then
+    if [[ "$SKIP_PLUGIN_PACKAGE" != "1" ]]; then
+        if [[ ! -x "$ROOT_DIR/scripts/package-plugins.sh" ]]; then
+            echo "Error: Missing executable $ROOT_DIR/scripts/package-plugins.sh" >&2
+            exit 1
+        fi
+        echo "==> Packaging Stream Deck & Raycast plugins..."
+        "$ROOT_DIR/scripts/package-plugins.sh"
+    fi
+
+    STREAMDECK_PLUGIN_PKG="$BUILD_DIR/plugins/com.glassgridyou.streamdeck.streamDeckPlugin"
+    RAYCAST_SCRIPTS_SRC="$BUILD_DIR/plugins/RaycastScripts"
+    if [[ ! -f "$STREAMDECK_PLUGIN_PKG" ]]; then
+        echo "Error: Missing packaged Stream Deck plugin at $STREAMDECK_PLUGIN_PKG" >&2
         exit 1
     fi
-    echo "==> Packaging Stream Deck & Raycast plugins..."
-    "$ROOT_DIR/scripts/package-plugins.sh"
-fi
-
-STREAMDECK_PLUGIN_PKG="$BUILD_DIR/plugins/com.glassgridyou.streamdeck.streamDeckPlugin"
-RAYCAST_SCRIPTS_SRC="$BUILD_DIR/plugins/RaycastScripts"
-if [[ ! -f "$STREAMDECK_PLUGIN_PKG" ]]; then
-    echo "Error: Missing packaged Stream Deck plugin at $STREAMDECK_PLUGIN_PKG" >&2
-    exit 1
-fi
-if [[ ! -d "$RAYCAST_SCRIPTS_SRC" ]]; then
-    echo "Error: Missing staged Raycast scripts directory at $RAYCAST_SCRIPTS_SRC" >&2
-    exit 1
+    if [[ ! -d "$RAYCAST_SCRIPTS_SRC" ]]; then
+        echo "Error: Missing staged Raycast scripts directory at $RAYCAST_SCRIPTS_SRC" >&2
+        exit 1
+    fi
 fi
 
 echo "==> Preparing .app bundle structure (v$APP_VERSION, build $APP_BUILD)..."
@@ -89,46 +121,50 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources" "$APP_BUN
 rm -rf "$APP_BUNDLE/Contents/Resources/Fonts"
 cp -R "$FONT_DIR" "$APP_BUNDLE/Contents/Resources/Fonts"
 
-echo "==> Staging bundled Stream Deck & Raycast plugins (0644 notarization-clean)..."
-PLUGINS_DST="$APP_BUNDLE/Contents/Resources/Plugins"
-mkdir -p "$PLUGINS_DST/RaycastScripts"
-chmod 0755 "$PLUGINS_DST" "$PLUGINS_DST/RaycastScripts"
+if [[ "$SKIP_BUNDLED_PLUGINS" != "1" ]]; then
+    echo "==> Staging bundled Stream Deck & Raycast plugins (0644 notarization-clean)..."
+    PLUGINS_DST="$APP_BUNDLE/Contents/Resources/Plugins"
+    mkdir -p "$PLUGINS_DST/RaycastScripts"
+    chmod 0755 "$PLUGINS_DST" "$PLUGINS_DST/RaycastScripts"
 
-cp "$STREAMDECK_PLUGIN_PKG" "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin"
-chmod 0644 "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin"
+    cp "$STREAMDECK_PLUGIN_PKG" "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin"
+    chmod 0644 "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin"
 
-cp "$RAYCAST_SCRIPTS_SRC"/*.sh "$PLUGINS_DST/RaycastScripts/"
-cp "$RAYCAST_SCRIPTS_SRC/icon.png" "$PLUGINS_DST/RaycastScripts/icon.png"
-cp "$RAYCAST_SCRIPTS_SRC/README.md" "$PLUGINS_DST/RaycastScripts/README.md"
-chmod 0644 "$PLUGINS_DST/RaycastScripts/"*
+    cp "$RAYCAST_SCRIPTS_SRC"/*.sh "$PLUGINS_DST/RaycastScripts/"
+    cp "$RAYCAST_SCRIPTS_SRC/icon.png" "$PLUGINS_DST/RaycastScripts/icon.png"
+    cp "$RAYCAST_SCRIPTS_SRC/README.md" "$PLUGINS_DST/RaycastScripts/README.md"
+    chmod 0644 "$PLUGINS_DST/RaycastScripts/"*
 
-# Verify ZERO Mach-O executables, .node addons, or .dylib libraries exist under Contents/Resources/Plugins/ before signing.
-while IFS= read -r -d '' plugin_file; do
-    if [[ "$plugin_file" == *.node || "$plugin_file" == *.dylib || "$plugin_file" == *.so ]]; then
-        echo "Error: Forbidden native binary inside bundled Plugins/: $plugin_file" >&2
-        exit 1
-    fi
-    if file -b "$plugin_file" | grep -q "Mach-O"; then
-        echo "Error: Forbidden Mach-O executable inside bundled Plugins/: $plugin_file" >&2
-        exit 1
-    fi
-done < <(find "$PLUGINS_DST" -type f -print0)
+    # Verify ZERO Mach-O executables, .node addons, or .dylib libraries exist under Contents/Resources/Plugins/ before signing.
+    while IFS= read -r -d '' plugin_file; do
+        if [[ "$plugin_file" == *.node || "$plugin_file" == *.dylib || "$plugin_file" == *.so ]]; then
+            echo "Error: Forbidden native binary inside bundled Plugins/: $plugin_file" >&2
+            exit 1
+        fi
+        if file -b "$plugin_file" | grep -q "Mach-O"; then
+            echo "Error: Forbidden Mach-O executable inside bundled Plugins/: $plugin_file" >&2
+            exit 1
+        fi
+    done < <(find "$PLUGINS_DST" -type f -print0)
 
-PLUGIN_VERIFY_TMP="$(mktemp -d)"
-unzip -q "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin" -d "$PLUGIN_VERIFY_TMP"
-while IFS= read -r -d '' archived_file; do
-    if [[ "$archived_file" == *.node || "$archived_file" == *.dylib || "$archived_file" == *.so || "$archived_file" == */node_modules/* ]]; then
-        echo "Error: Forbidden native binary or node_modules inside .streamDeckPlugin archive: $archived_file" >&2
-        rm -rf "$PLUGIN_VERIFY_TMP"
-        exit 1
-    fi
-    if file -b "$archived_file" | grep -q "Mach-O"; then
-        echo "Error: Forbidden Mach-O executable inside .streamDeckPlugin archive: $archived_file" >&2
-        rm -rf "$PLUGIN_VERIFY_TMP"
-        exit 1
-    fi
-done < <(find "$PLUGIN_VERIFY_TMP" -type f -print0)
-rm -rf "$PLUGIN_VERIFY_TMP"
+    PLUGIN_VERIFY_TMP="$(mktemp -d)"
+    unzip -q "$PLUGINS_DST/com.glassgridyou.streamdeck.streamDeckPlugin" -d "$PLUGIN_VERIFY_TMP"
+    while IFS= read -r -d '' archived_file; do
+        if [[ "$archived_file" == *.node || "$archived_file" == *.dylib || "$archived_file" == *.so || "$archived_file" == */node_modules/* ]]; then
+            echo "Error: Forbidden native binary or node_modules inside .streamDeckPlugin archive: $archived_file" >&2
+            rm -rf "$PLUGIN_VERIFY_TMP"
+            exit 1
+        fi
+        if file -b "$archived_file" | grep -q "Mach-O"; then
+            echo "Error: Forbidden Mach-O executable inside .streamDeckPlugin archive: $archived_file" >&2
+            rm -rf "$PLUGIN_VERIFY_TMP"
+            exit 1
+        fi
+    done < <(find "$PLUGIN_VERIFY_TMP" -type f -print0)
+    rm -rf "$PLUGIN_VERIFY_TMP"
+else
+    echo "==> Skipping bundled Stream Deck & Raycast plugins (SKIP_BUNDLED_PLUGINS=1)..."
+fi
 
 echo "==> Generating macOS Liquid Glass app icon..."
 swift "$ROOT_DIR/scripts/generate_icon.swift" "$ICONSET_DIR"

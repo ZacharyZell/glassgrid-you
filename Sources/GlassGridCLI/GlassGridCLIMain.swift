@@ -513,6 +513,22 @@ enum GlassGridCLIMain {
             default:
                 mapped = .failure(CLIUsageError("Usage: glassgrid notes <get|set|append|clear|export>"))
             }
+        case "profile":
+            mapped = parseProfileCLI(args: args)
+        case "livepulse":
+            mapped = parseLivePulseCLI(args: args)
+        case "chat":
+            let flag = args.first?.lowercased()
+            switch flag {
+            case nil, "toggle":
+                mapped = .success(("toggle_live_chat", [:]))
+            case "on", "true", "show", "open":
+                mapped = .success(("toggle_live_chat", ["enabled": .bool(true)]))
+            case "off", "false", "hide", "close":
+                mapped = .success(("toggle_live_chat", ["enabled": .bool(false)]))
+            default:
+                mapped = .failure(CLIUsageError("Usage: glassgrid chat [on|off|toggle]"))
+            }
         default:
             mapped = .failure(CLIUsageError("Unknown command '\(command)'. Run 'glassgrid --help' for usage."))
         }
@@ -559,6 +575,28 @@ enum GlassGridCLIMain {
                                 let streamCount = ws.objectValue?["streamCount"]?.intValue ?? 0
                                 let id = ws.objectValue?["id"]?.stringValue ?? ""
                                 print("\(name) (\(winCount)W · \(streamCount) streams) [\(id)]")
+                            }
+                        } else if tool == "list_profiles",
+                                  let profiles = outcome.data?.objectValue?["profiles"]?.arrayValue,
+                                  !profiles.isEmpty {
+                            for profile in profiles {
+                                let name = profile.objectValue?["name"]?.stringValue ?? "Profile"
+                                let isDefault = profile.objectValue?["isDefault"]?.boolValue ?? false
+                                let windowCount = profile.objectValue?["openWindowCount"]?.intValue ?? 0
+                                let id = profile.objectValue?["id"]?.stringValue ?? ""
+                                let badge = isDefault ? "Default" : "Custom"
+                                print("\(name) [\(badge)] · \(windowCount)W [\(id)]")
+                            }
+                        } else if tool == "list_game_reminders",
+                                  let reminders = outcome.data?.objectValue?["reminders"]?.arrayValue,
+                                  !reminders.isEmpty {
+                            for reminder in reminders {
+                                let matchup = reminder.objectValue?["matchup"]?.stringValue ?? "Game"
+                                let league = (reminder.objectValue?["league"]?.stringValue ?? "").uppercased()
+                                let mode = reminder.objectValue?["mode"]?.stringValue ?? "notify_only"
+                                let gameID = reminder.objectValue?["gameID"]?.stringValue ?? ""
+                                let startTime = reminder.objectValue?["startTime"]?.stringValue ?? ""
+                                print("[\(league)] \(matchup) (\(mode)) · \(startTime) [\(gameID)]")
                             }
                         } else {
                             print(outcome.message)
@@ -618,6 +656,11 @@ enum GlassGridCLIMain {
           frame-step <forward|backward> [fps]      Step one frame forward or backward on non-DRM VOD
           queue <list|add|play-next|advance|remove|clear>
           notes <get|set|append|clear|export>      Manage per-video Markdown study notes
+          profile <list|open <name-or-id> [--url <https-url>]>
+                                                   List streaming profiles or open an isolated profile window
+          livepulse remind <list [--all]|set <game_id> [...]|remove <game_id>|clear>
+                                                   Manage Live Pulse pregame notifications and Auto-Tune rules
+          chat [on|off|toggle]                     Show or hide Companion Live Chat drawer (⌘⌥U)
           backup <export <path>|inspect <path>>    Export or inspect a zero-secret .glassgrid sync bundle
 
         OPTIONS:
@@ -625,6 +668,149 @@ enum GlassGridCLIMain {
           --no-launch                              Do not auto-launch GlassGrid You if closed
           -h, --help                               Show this help
         """)
+    }
+
+    // MARK: - v1.8.0 CLI Parsers (Profiles & Live Pulse Reminders)
+
+    private static func parseProfileCLI(
+        args: [String]
+    ) -> Result<(tool: String, arguments: [String: JSONValue]), CLIUsageError> {
+        let sub = (args.first ?? "list").lowercased()
+        switch sub {
+        case "list":
+            return .success(("list_profiles", [:]))
+        case "open":
+            var rest = Array(args.dropFirst())
+            var targetURL: String?
+            var nameParts: [String] = []
+            var idx = 0
+            while idx < rest.count {
+                let token = rest[idx]
+                if token == "--url" {
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("Usage: glassgrid profile open <name-or-id> [--url <https-url>]"))
+                    }
+                    targetURL = rest[idx + 1]
+                    idx += 2
+                } else if token.hasPrefix("--url=") {
+                    targetURL = String(token.dropFirst("--url=".count))
+                    idx += 1
+                } else {
+                    nameParts.append(token)
+                    idx += 1
+                }
+            }
+            rest = nameParts
+            let target = rest.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !target.isEmpty else {
+                return .failure(CLIUsageError("Usage: glassgrid profile open <name-or-id> [--url <https-url>]"))
+            }
+            var toolArgs: [String: JSONValue] = [:]
+            if rest.count == 1, let uuid = UUID(uuidString: rest[0]) {
+                toolArgs["profile_id"] = .string(uuid.uuidString)
+            } else {
+                toolArgs["name"] = .string(target)
+            }
+            if let targetURL, !targetURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                toolArgs["url"] = .string(targetURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            return .success(("open_window_with_profile", toolArgs))
+        default:
+            return .failure(CLIUsageError("Usage: glassgrid profile <list|open <name-or-id> [--url <https-url>]>"))
+        }
+    }
+
+    private static func parseLivePulseCLI(
+        args: [String]
+    ) -> Result<(tool: String, arguments: [String: JSONValue]), CLIUsageError> {
+        guard let topic = args.first?.lowercased(), topic == "remind" || topic == "reminder" || topic == "reminders" else {
+            return .failure(CLIUsageError("Usage: glassgrid livepulse remind <list [--all]|set <game_id> [...]|remove <game_id>|clear>"))
+        }
+        let subArgs = Array(args.dropFirst())
+        let sub = (subArgs.first ?? "list").lowercased()
+        switch sub {
+        case "list":
+            let includeFired = subArgs.dropFirst().contains("--all")
+            var toolArgs: [String: JSONValue] = [:]
+            if includeFired {
+                toolArgs["include_fired"] = .bool(true)
+            }
+            return .success(("list_game_reminders", toolArgs))
+        case "clear":
+            return .success(("set_game_reminder", ["action": .string("clear")]))
+        case "remove":
+            guard let gameID = subArgs.dropFirst().first?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !gameID.isEmpty else {
+                return .failure(CLIUsageError("Usage: glassgrid livepulse remind remove <game_id>"))
+            }
+            return .success(("set_game_reminder", ["action": .string("remove"), "game_id": .string(gameID)]))
+        case "set":
+            let rest = Array(subArgs.dropFirst())
+            guard let gameID = rest.first?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !gameID.isEmpty,
+                  !gameID.hasPrefix("--") else {
+                return .failure(CLIUsageError("Usage: glassgrid livepulse remind set <game_id> [--league <league>] [--matchup <text>] [--start <iso8601>] [--auto-tune] [--service <id>] [--url <https-url>] [--lead <sec>]"))
+            }
+            var toolArgs: [String: JSONValue] = [
+                "action": .string("set"),
+                "game_id": .string(gameID)
+            ]
+            var idx = 1
+            while idx < rest.count {
+                let flag = rest[idx]
+                switch flag {
+                case "--auto-tune", "--auto_tune", "--autotune":
+                    toolArgs["mode"] = .string("auto_tune")
+                    idx += 1
+                case "--notify-only", "--notify_only", "--notify":
+                    toolArgs["mode"] = .string("notify_only")
+                    idx += 1
+                case "--league":
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("--league requires a value (e.g. nfl, nba, mlb, nhl)."))
+                    }
+                    toolArgs["league"] = .string(rest[idx + 1].lowercased())
+                    idx += 2
+                case "--matchup":
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("--matchup requires a value."))
+                    }
+                    toolArgs["matchup"] = .string(rest[idx + 1])
+                    idx += 2
+                case "--start":
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("--start requires an ISO-8601 timestamp."))
+                    }
+                    toolArgs["start_time"] = .string(rest[idx + 1])
+                    idx += 2
+                case "--service":
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("--service requires a streaming service ID."))
+                    }
+                    toolArgs["service_id"] = .string(rest[idx + 1].lowercased())
+                    idx += 2
+                case "--url":
+                    guard idx + 1 < rest.count else {
+                        return .failure(CLIUsageError("--url requires an HTTPS URL."))
+                    }
+                    toolArgs["stream_url"] = .string(rest[idx + 1])
+                    idx += 2
+                case "--lead":
+                    guard idx + 1 < rest.count,
+                          let lead = Int(rest[idx + 1]),
+                          (0...1800).contains(lead) else {
+                        return .failure(CLIUsageError("--lead requires an integer between 0 and 1800 seconds."))
+                    }
+                    toolArgs["lead_time_seconds"] = .int(lead)
+                    idx += 2
+                default:
+                    return .failure(CLIUsageError("Unknown option '\(flag)' for livepulse remind set."))
+                }
+            }
+            return .success(("set_game_reminder", toolArgs))
+        default:
+            return .failure(CLIUsageError("Usage: glassgrid livepulse remind <list [--all]|set <game_id> [...]|remove <game_id>|clear>"))
+        }
     }
 
     // MARK: - Backup & Sync Bundle (.glassgrid)

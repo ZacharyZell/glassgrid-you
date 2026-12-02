@@ -102,6 +102,7 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
     public let layoutMode: MultiviewLayoutMode
     public let splitRatios: MultiviewSplitRatios?
     public let activeAudioSlot: Int?
+    public let profileID: UUID?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -116,6 +117,7 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
         case layoutMode
         case splitRatios
         case activeAudioSlot
+        case profileID
     }
 
     public init(
@@ -130,7 +132,8 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
         isMultiview: Bool = false,
         layoutMode: MultiviewLayoutMode = .auto,
         splitRatios: MultiviewSplitRatios? = nil,
-        activeAudioSlot: Int? = nil
+        activeAudioSlot: Int? = nil,
+        profileID: UUID? = nil
     ) {
         self.id = id
         self.displayID = displayID
@@ -151,6 +154,7 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
             )
         }
         self.activeAudioSlot = activeAudioSlot.map { min(max($0, 0), 3) }
+        self.profileID = profileID.flatMap { StreamingProfileCatalog.isAllZeroUUID($0) ? nil : $0 }
     }
 
     public init(from decoder: Decoder) throws {
@@ -167,6 +171,7 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
         let layoutMode = try container.decodeIfPresent(MultiviewLayoutMode.self, forKey: .layoutMode) ?? .auto
         let splitRatios = try container.decodeIfPresent(MultiviewSplitRatios.self, forKey: .splitRatios)
         let activeAudioSlot = try container.decodeIfPresent(Int.self, forKey: .activeAudioSlot)
+        let profileID = try container.decodeIfPresent(UUID.self, forKey: .profileID)
 
         self.init(
             id: id,
@@ -180,7 +185,8 @@ public struct WorkspaceWindowSnapshot: Identifiable, Equatable, Hashable, Codabl
             isMultiview: isMultiview,
             layoutMode: layoutMode,
             splitRatios: splitRatios,
-            activeAudioSlot: activeAudioSlot
+            activeAudioSlot: activeAudioSlot,
+            profileID: profileID
         )
     }
 }
@@ -443,7 +449,8 @@ public enum WindowWorkspaceCodec {
                     isMultiview: win.isMultiview,
                     layoutMode: win.layoutMode,
                     splitRatios: win.splitRatios,
-                    activeAudioSlot: win.activeAudioSlot
+                    activeAudioSlot: win.activeAudioSlot,
+                    profileID: win.profileID
                 )
             }
             return WindowWorkspace(
@@ -504,7 +511,8 @@ public enum WindowWorkspaceCodec {
                         isMultiview: window.isMultiview && validURLs.count >= 2,
                         layoutMode: window.layoutMode,
                         splitRatios: window.splitRatios,
-                        activeAudioSlot: safeAudioSlot
+                        activeAudioSlot: safeAudioSlot,
+                        profileID: window.profileID
                     )
                 )
             }

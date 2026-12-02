@@ -391,6 +391,7 @@ public struct GlassGridSyncBundleCounts: Codable, Equatable, Sendable {
     public let pinnedFolders: Int
     public let pinnedChannels: Int
     public let enabledServices: Int
+    public let profiles: Int
 
     public init(
         savedWorkspaces: Int,
@@ -398,7 +399,8 @@ public struct GlassGridSyncBundleCounts: Codable, Equatable, Sendable {
         bookmarks: Int,
         pinnedFolders: Int,
         pinnedChannels: Int,
-        enabledServices: Int
+        enabledServices: Int,
+        profiles: Int = 1
     ) {
         self.savedWorkspaces = savedWorkspaces
         self.multiviewPresets = multiviewPresets
@@ -406,6 +408,7 @@ public struct GlassGridSyncBundleCounts: Codable, Equatable, Sendable {
         self.pinnedFolders = pinnedFolders
         self.pinnedChannels = pinnedChannels
         self.enabledServices = enabledServices
+        self.profiles = profiles
     }
 }
 
@@ -421,6 +424,7 @@ public struct GlassGridSyncBundle: Codable, Equatable, Sendable {
     public var pinnedChannels: [PinnedItem]
     public var enabledServices: [String]
     public var settings: GlassGridSyncSettings
+    public var profiles: [StreamingProfile]
 
     public init(
         schemaVersion: Int = GlassGridSyncBundleCodec.currentSchemaVersion,
@@ -432,7 +436,8 @@ public struct GlassGridSyncBundle: Codable, Equatable, Sendable {
         pinnedFolders: [PinnedFolder] = [],
         pinnedChannels: [PinnedItem] = [],
         enabledServices: [String] = StreamingServiceCatalog.defaultEnabledServiceIDs,
-        settings: GlassGridSyncSettings = GlassGridSyncSettings()
+        settings: GlassGridSyncSettings = GlassGridSyncSettings(),
+        profiles: [StreamingProfile] = []
     ) {
         self.schemaVersion = schemaVersion
         self.appVersion = appVersion
@@ -444,6 +449,7 @@ public struct GlassGridSyncBundle: Codable, Equatable, Sendable {
         self.pinnedChannels = pinnedChannels
         self.enabledServices = enabledServices
         self.settings = settings.sanitized()
+        self.profiles = profiles
     }
 
     public var counts: GlassGridSyncBundleCounts {
@@ -453,7 +459,8 @@ public struct GlassGridSyncBundle: Codable, Equatable, Sendable {
             bookmarks: bookmarks.count,
             pinnedFolders: pinnedFolders.count,
             pinnedChannels: pinnedChannels.count,
-            enabledServices: enabledServices.count
+            enabledServices: enabledServices.count,
+            profiles: profiles.count
         )
     }
 }
@@ -466,6 +473,7 @@ public struct GlassGridSyncImportSummary: Equatable, Sendable {
     public let bookmarksAdded: Int
     public let foldersAdded: Int
     public let pinsAdded: Int
+    public let profilesAdded: Int
     public let resultingCounts: GlassGridSyncBundleCounts
 
     public init(
@@ -475,6 +483,7 @@ public struct GlassGridSyncImportSummary: Equatable, Sendable {
         bookmarksAdded: Int,
         foldersAdded: Int,
         pinsAdded: Int,
+        profilesAdded: Int = 0,
         resultingCounts: GlassGridSyncBundleCounts
     ) {
         self.mode = mode
@@ -483,15 +492,16 @@ public struct GlassGridSyncImportSummary: Equatable, Sendable {
         self.bookmarksAdded = bookmarksAdded
         self.foldersAdded = foldersAdded
         self.pinsAdded = pinsAdded
+        self.profilesAdded = profilesAdded
         self.resultingCounts = resultingCounts
     }
 
     public var humanSummary: String {
         switch mode {
         case .merge:
-            return "Merged \(workspacesAdded) workspaces, \(presetsAdded) Multiview presets, \(bookmarksAdded) bookmarks, \(foldersAdded) folders, and \(pinsAdded) pinned items."
+            return "Merged \(workspacesAdded) workspaces, \(presetsAdded) Multiview presets, \(bookmarksAdded) bookmarks, \(foldersAdded) folders, \(pinsAdded) pinned items, and \(profilesAdded) profiles."
         case .replace:
-            return "Restored \(resultingCounts.savedWorkspaces) workspaces, \(resultingCounts.multiviewPresets) Multiview presets, \(resultingCounts.bookmarks) bookmarks, \(resultingCounts.pinnedFolders) folders, and \(resultingCounts.pinnedChannels) pinned items."
+            return "Restored \(resultingCounts.savedWorkspaces) workspaces, \(resultingCounts.multiviewPresets) Multiview presets, \(resultingCounts.bookmarks) bookmarks, \(resultingCounts.pinnedFolders) folders, \(resultingCounts.pinnedChannels) pinned items, and \(resultingCounts.profiles) profiles."
         }
     }
 }
@@ -523,13 +533,14 @@ public enum GlassGridSyncBundleError: Error, LocalizedError, Equatable, Sendable
 /// Pure, bounded encoder, decoder, security validator, and merge engine for `.glassgrid` sync bundles.
 public enum GlassGridSyncBundleCodec {
     public static let currentSchemaVersion = 1
-    public static let currentAppVersion = "1.7.0"
+    public static let currentAppVersion = "1.8.0"
     public static let maxPayloadBytes = 2 * 1024 * 1024
     public static let maxWorkspaces = 16
     public static let maxMultiviewPresets = 32
     public static let maxBookmarks = 250
     public static let maxPinnedChannels = 200
     public static let maxPinnedFolders = 64
+    public static let maxProfiles = StreamingProfileCatalog.maxProfiles
 
     /// Encodes a sanitized, bounded `.glassgrid` bundle as pretty-printed ISO-8601 JSON.
     public static func encode(_ bundle: GlassGridSyncBundle) throws -> Data {
@@ -596,6 +607,15 @@ public enum GlassGridSyncBundleCodec {
             let folderID: UUID?
         }
 
+        struct RawProfile: Decodable {
+            let id: UUID?
+            let name: String
+            let symbolName: String?
+            let accent: StreamingProfileAccent?
+            let isDefault: Bool?
+            let createdAt: Date?
+        }
+
         struct RawBundle: Decodable {
             let schemaVersion: Int
             let appVersion: String?
@@ -607,6 +627,7 @@ public enum GlassGridSyncBundleCodec {
             let pinnedChannels: [RawPin]?
             let enabledServices: [String]?
             let settings: GlassGridSyncSettings?
+            let profiles: [RawProfile]?
         }
 
         let decoder = JSONDecoder()
@@ -627,6 +648,7 @@ public enum GlassGridSyncBundleCodec {
         let rawBookmarks = raw.bookmarks ?? []
         let rawFolders = raw.pinnedFolders ?? []
         let rawPins = raw.pinnedChannels ?? []
+        let rawProfiles = raw.profiles ?? []
 
         if rawWorkspaces.count > maxWorkspaces {
             throw GlassGridSyncBundleError.exceedsArrayLimit(
@@ -661,6 +683,13 @@ public enum GlassGridSyncBundleCodec {
                 section: "pinnedFolders",
                 count: rawFolders.count,
                 limit: maxPinnedFolders
+            )
+        }
+        if rawProfiles.count > maxProfiles {
+            throw GlassGridSyncBundleError.exceedsArrayLimit(
+                section: "profiles",
+                count: rawProfiles.count,
+                limit: maxProfiles
             )
         }
 
@@ -702,6 +731,17 @@ public enum GlassGridSyncBundleCodec {
                 folderID: $0.folderID
             )
         }
+        let mappedProfiles = rawProfiles.map {
+            let isDefault = $0.isDefault ?? false
+            return StreamingProfile(
+                id: $0.id ?? (isDefault ? StreamingProfileCatalog.defaultProfileID : UUID()),
+                name: $0.name,
+                symbolName: $0.symbolName ?? "person.crop.circle.fill",
+                accent: $0.accent ?? (isDefault ? .crimson : .blue),
+                isDefault: isDefault,
+                createdAt: $0.createdAt ?? Date()
+            )
+        }
 
         let cleanVersion = AgentSecurity.sanitizeWebText(raw.appVersion ?? currentAppVersion, maxLength: 32).text
         let bundle = GlassGridSyncBundle(
@@ -714,7 +754,8 @@ public enum GlassGridSyncBundleCodec {
             pinnedFolders: mappedFolders,
             pinnedChannels: mappedPins,
             enabledServices: raw.enabledServices ?? StreamingServiceCatalog.defaultEnabledServiceIDs,
-            settings: raw.settings ?? GlassGridSyncSettings()
+            settings: raw.settings ?? GlassGridSyncSettings(),
+            profiles: mappedProfiles
         )
         return sanitize(bundle, tier: tier)
     }
@@ -730,6 +771,7 @@ public enum GlassGridSyncBundleCodec {
         let validFolders = sanitizeFolders(bundle.pinnedFolders)
         let validFolderIDs = Set(validFolders.map(\.id))
         let validPins = sanitizePins(bundle.pinnedChannels, validFolderIDs: validFolderIDs, tier: tier)
+        let validProfiles = bundle.profiles.isEmpty ? [] : StreamingProfileCatalog.normalize(bundle.profiles)
 
         let validCatalogIDs = Set(StreamingServiceCatalog.all.map(\.id))
         let filteredServices = Set(bundle.enabledServices.map { $0.lowercased() }.filter { validCatalogIDs.contains($0) })
@@ -750,7 +792,8 @@ public enum GlassGridSyncBundleCodec {
             pinnedFolders: validFolders,
             pinnedChannels: validPins,
             enabledServices: finalServices,
-            settings: bundle.settings.sanitized()
+            settings: bundle.settings.sanitized(),
+            profiles: validProfiles
         )
     }
 
@@ -771,6 +814,7 @@ public enum GlassGridSyncBundleCodec {
                 bookmarksAdded: incoming.bookmarks.count,
                 foldersAdded: incoming.pinnedFolders.count,
                 pinsAdded: incoming.pinnedChannels.count,
+                profilesAdded: incoming.profiles.count,
                 resultingCounts: incoming.counts
             )
             return (incoming, summary)
@@ -877,6 +921,34 @@ public enum GlassGridSyncBundleCodec {
             .map(\.id)
             .filter { combinedServiceIDs.contains($0) }
 
+        // 7. Streaming Profiles (metadata-only, dedupe by ID or lowercased name, cap 8)
+        var mergedProfiles: [StreamingProfile]
+        var profilesAdded = 0
+        if existing.profiles.isEmpty && incoming.profiles.isEmpty {
+            mergedProfiles = []
+        } else {
+            mergedProfiles = existing.profiles.isEmpty
+                ? [StreamingProfileCatalog.defaultProfile]
+                : StreamingProfileCatalog.normalize(existing.profiles)
+            var seenProfileIDs = Set(mergedProfiles.map(\.id))
+            var seenProfileNames = Set(mergedProfiles.map { $0.name.lowercased() })
+            for profile in incoming.profiles where mergedProfiles.count < maxProfiles {
+                guard !profile.isDefault,
+                      !StreamingProfileCatalog.isAllZeroUUID(profile.id),
+                      profile.id != StreamingProfileCatalog.defaultProfileID else {
+                    continue
+                }
+                let nameKey = profile.name.lowercased()
+                guard !seenProfileIDs.contains(profile.id), !seenProfileNames.contains(nameKey) else {
+                    continue
+                }
+                mergedProfiles.append(profile)
+                seenProfileIDs.insert(profile.id)
+                seenProfileNames.insert(nameKey)
+                profilesAdded += 1
+            }
+        }
+
         let mergedBundle = GlassGridSyncBundle(
             schemaVersion: currentSchemaVersion,
             appVersion: currentAppVersion,
@@ -887,7 +959,8 @@ public enum GlassGridSyncBundleCodec {
             pinnedFolders: mergedFolders,
             pinnedChannels: mergedPins,
             enabledServices: mergedServices.isEmpty ? StreamingServiceCatalog.defaultEnabledServiceIDs : mergedServices,
-            settings: incoming.settings.sanitized()
+            settings: incoming.settings.sanitized(),
+            profiles: mergedProfiles
         )
         let summary = GlassGridSyncImportSummary(
             mode: .merge,
@@ -896,6 +969,7 @@ public enum GlassGridSyncBundleCodec {
             bookmarksAdded: bookmarksAdded,
             foldersAdded: foldersAdded,
             pinsAdded: pinsAdded,
+            profilesAdded: profilesAdded,
             resultingCounts: mergedBundle.counts
         )
         return (mergedBundle, summary)
@@ -937,7 +1011,8 @@ public enum GlassGridSyncBundleCodec {
                         isMultiview: win.isMultiview && validURLs.count >= 2,
                         layoutMode: win.layoutMode,
                         splitRatios: win.splitRatios,
-                        activeAudioSlot: safeAudioSlot
+                        activeAudioSlot: safeAudioSlot,
+                        profileID: win.profileID
                     )
                 )
             }

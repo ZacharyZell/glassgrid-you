@@ -120,6 +120,10 @@ struct SettingsView: View {
     @State private var statusClearTask: Task<Void, Never>?
     @State private var newBlockedChannel = ""
     @State private var newBlockedKeyword = ""
+    @State private var newProfileName = ""
+    @State private var newProfileAccent: StreamingProfileAccent = .blue
+    @State private var newProfileSymbol: String = StreamingProfileCatalog.allowedSymbolNames.first ?? "person.crop.circle.fill"
+    @State private var profilePendingActionID: UUID?
     @State private var recordingHotKeyAction: GlobalHotKeyAction?
     @State private var hotKeyErrorByAction: [GlobalHotKeyAction: String] = [:]
     @State private var hotKeyMonitor = LocalHotKeyMonitor()
@@ -598,6 +602,142 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Multi-Account Profiles") {
+                ForEach(coordinator.settings.streamingProfiles) { profile in
+                    let accentColor = AppleTheme.color(hex: profile.accent.hexColor)
+                    let openCount = coordinator.activeWindowCount(forProfileID: profile.id)
+                    let isDataActionBlocked = profile.isDefault
+                        || openCount > 0
+                        || coordinator.hasAnyWindowInLiveFullscreen
+                        || profilePendingActionID == profile.id
+
+                    HStack(spacing: AppSpacing.md) {
+                        Image(systemName: profile.symbolName)
+                            .font(AppIconFont.md(weight: .semibold))
+                            .foregroundStyle(accentColor)
+                            .frame(width: 26, height: 26)
+                            .background(accentColor.opacity(0.14), in: Circle())
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: AppSpacing.xs) {
+                                Text(profile.name)
+                                    .font(AppFont.body(weight: .medium))
+
+                                if profile.isDefault {
+                                    Text("Default")
+                                        .font(AppFont.micro(weight: .bold))
+                                        .foregroundStyle(AppleTheme.textSecondary)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.primary.opacity(0.08), in: Capsule(style: .continuous))
+                                }
+
+                                if openCount > 0 {
+                                    Text("\(openCount) open")
+                                        .font(AppFont.micro(weight: .semibold, tabular: true))
+                                        .foregroundStyle(accentColor)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(accentColor.opacity(0.14), in: Capsule(style: .continuous))
+                                }
+                            }
+
+                            Text(profile.isDefault ? "Default persistent WebKit store" : "Isolated cookies & sign-in session")
+                                .font(AppFont.caption)
+                                .foregroundStyle(AppleTheme.textSecondary)
+                        }
+
+                        Spacer(minLength: AppSpacing.sm)
+
+                        Button("Open Window") {
+                            coordinator.openNewWindow(profileID: profile.id, initialURL: nil, serviceID: nil)
+                        }
+                        .controlSize(.small)
+
+                        if !profile.isDefault {
+                            Button("Clear Data") {
+                                profilePendingActionID = profile.id
+                                Task {
+                                    let cleared = await coordinator.clearStreamingProfileData(id: profile.id)
+                                    profilePendingActionID = nil
+                                    showTransientStatus(
+                                        cleared
+                                            ? "Cleared site data for \(profile.name)."
+                                            : "Close all windows using \(profile.name) before clearing its site data."
+                                    )
+                                }
+                            }
+                            .controlSize(.small)
+                            .disabled(isDataActionBlocked)
+
+                            Button(role: .destructive) {
+                                profilePendingActionID = profile.id
+                                Task {
+                                    let deleted = await coordinator.deleteStreamingProfile(id: profile.id, removeSiteData: true)
+                                    profilePendingActionID = nil
+                                    showTransientStatus(
+                                        deleted
+                                            ? "Deleted profile \(profile.name)."
+                                            : "Close all windows using \(profile.name) before deleting it."
+                                    )
+                                }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(AppIconFont.md)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(isDataActionBlocked)
+                            .help(openCount > 0 ? "Close windows using \(profile.name) first" : "Delete \(profile.name)")
+                        }
+                    }
+                    .padding(.vertical, AppSpacing.xxs)
+                }
+
+                if coordinator.settings.streamingProfiles.count < StreamingProfileCatalog.maxProfiles {
+                    VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                        HStack(spacing: AppSpacing.sm) {
+                            TextField("New profile name (e.g. Sports, Work)", text: $newProfileName)
+                                .textFieldStyle(.roundedBorder)
+
+                            Picker("Accent", selection: $newProfileAccent) {
+                                ForEach(StreamingProfileAccent.allCases) { accent in
+                                    Text(accent.displayName).tag(accent)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 96)
+
+                            Picker("Icon", selection: $newProfileSymbol) {
+                                ForEach(StreamingProfileCatalog.allowedSymbolNames, id: \.self) { symbol in
+                                    Image(systemName: symbol).tag(symbol)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 64)
+
+                            Button("Add Profile") {
+                                if let created = coordinator.createStreamingProfile(
+                                    name: newProfileName,
+                                    symbolName: newProfileSymbol,
+                                    accent: newProfileAccent
+                                ) {
+                                    newProfileName = ""
+                                    showTransientStatus("Created profile \(created.name).")
+                                } else {
+                                    showTransientStatus("Enter a unique profile name (max \(StreamingProfileCatalog.maxProfiles) profiles).")
+                                }
+                            }
+                            .disabled(StreamingProfileCatalog.sanitizeName(newProfileName).isEmpty)
+                        }
+                    }
+                    .padding(.top, AppSpacing.xxs)
+                }
+
+                Text("Up to \(StreamingProfileCatalog.maxProfiles) profiles. Close windows using a custom profile before clearing its site data or deleting it.")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.textSecondary)
+            }
+
             Section("Backup & Multi-Mac Sync (.glassgrid)") {
                 HStack(alignment: .center, spacing: AppSpacing.md) {
                     VStack(alignment: .leading, spacing: AppSpacing.xxs) {
@@ -801,6 +941,7 @@ struct SettingsView: View {
                 shortcutRow("Cycle Multiview Layout", "⌘⌥G")
                 shortcutRow("Solo / Expand Tile", "⌘⌥Z")
                 shortcutRow("Compact Single-Row Header", "⌘⌥\\")
+                shortcutRow("Toggle Live Chat", "⌘⌥U")
             }
         }
         .formStyle(.grouped)

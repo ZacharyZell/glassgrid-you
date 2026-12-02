@@ -4,13 +4,14 @@ import WebKit
 import YouTubeMacCore
 
 /// Stock WebKit sign-in view for the Onboarding Sign-In Hub.
-/// Shares `WKWebsiteDataStore.default()`, uses the Safari Desktop User-Agent suffix,
+/// Uses the provided `WKWebsiteDataStore` (defaulting to `.default()`), the Safari Desktop User-Agent suffix,
 /// injects ZERO `EnhancementScript` (keeping 2FA/CAPTCHA/SSO rock-solid), and hosts
 /// OAuth child popups in safe `NSWindow`s (`isReleasedWhenClosed = false`) with full teardown.
 struct OnboardingSignInWebView: NSViewRepresentable {
     let service: StreamingService
     let reloadToken: Int
     let freshSignInToken: Int
+    var websiteDataStore: WKWebsiteDataStore = .default()
     let onURLChanged: (String, URL?, Bool) -> Void
     let onLoadingChanged: (String, Bool) -> Void
     let onError: (String, String?) -> Void
@@ -25,7 +26,7 @@ struct OnboardingSignInWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = websiteDataStore
         config.applicationNameForUserAgent = BrowserTab.safariUserAgentSuffix
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true

@@ -107,7 +107,11 @@ struct SidebarView: View {
                 }
                 .padding(.horizontal, AppSpacing.xl)
                 .padding(.top, AppSpacing.xxs)
-                .padding(.bottom, AppSpacing.md)
+                .padding(.bottom, AppSpacing.sm)
+
+                profileSwitcherPill
+                    .padding(.horizontal, AppSpacing.xl)
+                    .padding(.bottom, AppSpacing.md)
 
                 if controller.settings.resolvedHolidayThemeID != .classic {
                     let palette = controller.settings.activeHolidayPalette
@@ -487,6 +491,81 @@ struct SidebarView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var profileSwitcherPill: some View {
+        let activeProfile = controller.activeProfile
+        let profileAccent = AppleTheme.color(hex: activeProfile.accent.hexColor)
+        let profiles = controller.settings.streamingProfiles
+
+        Menu {
+            Section("Switch Window Profile") {
+                ForEach(profiles) { profile in
+                    Button {
+                        _ = controller.switchProfile(to: profile.id)
+                    } label: {
+                        if profile.id == activeProfile.id {
+                            Label(profile.name, systemImage: "checkmark")
+                        } else {
+                            Label(profile.name, systemImage: profile.symbolName)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Menu("New Window in Profile") {
+                ForEach(profiles) { profile in
+                    Button {
+                        controller.coordinator?.openNewWindow(
+                            profileID: profile.id,
+                            initialURL: nil,
+                            serviceID: nil
+                        )
+                    } label: {
+                        Label(profile.name, systemImage: profile.symbolName)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: AppSpacing.sm) {
+                Circle()
+                    .fill(profileAccent)
+                    .frame(width: 7, height: 7)
+
+                Image(systemName: activeProfile.symbolName)
+                    .font(AppIconFont.xs(weight: .semibold))
+                    .foregroundStyle(profileAccent)
+
+                Text(activeProfile.name)
+                    .font(AppFont.caption(weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.92))
+                    .lineLimit(1)
+
+                Spacer(minLength: AppSpacing.xs)
+
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(AppIconFont.xs(weight: .semibold))
+                    .foregroundStyle(AppleTheme.textSecondary)
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .frame(height: 26)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(profileAccent.opacity(0.10))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(profileAccent.opacity(0.22), lineWidth: 0.75)
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .disabled(controller.hasLiveFullscreenTab)
+        .help("Streaming Profile: \(activeProfile.name) — Switch profile or open a new isolated window")
     }
 
     @ViewBuilder

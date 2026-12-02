@@ -324,6 +324,69 @@ struct LivePulseSettingsTabView: View {
                 }
             }
 
+            Section {
+                if settings.gameReminders.isEmpty {
+                    Text("No game-start reminders scheduled. Right-click or tap the bell on any pregame card in Live Companion or the Ticker Bar to schedule a reminder or Auto-Tune.")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                } else {
+                    ForEach(settings.gameReminders) { reminder in
+                        HStack(spacing: AppSpacing.md) {
+                            Image(systemName: reminder.action.symbolName)
+                                .font(AppIconFont.md(weight: .semibold))
+                                .foregroundStyle(reminder.isPending ? AppleTheme.accentText : AppleTheme.textSecondary)
+                                .frame(width: 18)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: AppSpacing.xs) {
+                                    Text(reminder.league.displayName)
+                                        .font(AppFont.micro(weight: .bold))
+                                        .foregroundStyle(AppleTheme.accentText)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(AppleTheme.accentText.opacity(0.14), in: Capsule(style: .continuous))
+
+                                    Text(reminder.matchup)
+                                        .font(AppFont.body(weight: .medium))
+                                        .lineLimit(1)
+                                }
+
+                                let timeLabel = reminder.startTime.formatted(date: .abbreviated, time: .shortened)
+                                let statusLabel = reminder.isPending ? "Pending" : "Triggered"
+                                Text("\(reminder.action.displayName) · \(timeLabel) · \(statusLabel)")
+                                    .font(AppFont.caption(tabular: true))
+                                    .foregroundStyle(AppleTheme.textSecondary)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer()
+
+                            Button(role: .destructive) {
+                                coordinator.removeGameReminder(gameID: reminder.gameID)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(AppIconFont.md)
+                                    .minHitTarget(24, shape: RoundedRectangle(cornerRadius: AppRadius.sm, style: .continuous))
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove reminder for \(reminder.matchup)")
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Game-Start Reminders")
+                    Spacer()
+                    if !settings.gameReminders.isEmpty {
+                        Button("Clear All", role: .destructive) {
+                            coordinator.clearAllGameReminders()
+                        }
+                        .buttonStyle(.link)
+                        .font(AppFont.caption(weight: .medium))
+                    }
+                }
+            }
+
             Section("Privacy & Compliance") {
                 Text("All Live Pulse requests use ephemeral, cookieless URLSession sessions and never access WebKit or browser cookies. Prediction market feeds from Kalshi and Polymarket are strictly read-only and informational — GlassGrid You provides zero wagering, order routing, trading, or wallet signing.")
                     .font(AppFont.caption)

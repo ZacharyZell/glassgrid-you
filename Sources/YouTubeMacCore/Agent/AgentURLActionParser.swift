@@ -267,12 +267,111 @@ public enum AgentURLActionParser {
                     args["title"] = .string(title)
                 }
             } else if action == "remove" {
-                guard let itemID = params["item_id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !itemID.isEmpty else {
+                if let itemID = params["item_id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !itemID.isEmpty {
+                    args["item_id"] = .string(itemID)
+                } else {
                     return .failure(AgentURLActionError("queue remove requires item_id."))
                 }
-                args["item_id"] = .string(itemID)
             }
             return .success(ParsedURLAction(toolName: "manage_watch_queue", arguments: args))
+
+        case "profile", "open-profile", "open_profile":
+            var args: [String: JSONValue] = [:]
+            if let profileID = (params["profile_id"] ?? params["id"])?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !profileID.isEmpty {
+                args["profile_id"] = .string(profileID)
+            }
+            if let name = params["name"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !name.isEmpty {
+                args["name"] = .string(name)
+            }
+            guard !args.isEmpty else {
+                return .failure(AgentURLActionError("profile action requires profile_id/id or name."))
+            }
+            if let rawURL = params["url"]?.trimmingCharacters(in: .whitespacesAndNewlines), !rawURL.isEmpty {
+                guard case .success(let validated) = AgentSecurity.validateURL(rawURL, tier: .playbackAndNavigation) else {
+                    return .failure(AgentURLActionError("profile url must be a valid YouTube or streaming service https:// URL."))
+                }
+                args["url"] = .string(validated.absoluteString)
+            }
+            return .success(ParsedURLAction(toolName: "open_window_with_profile", arguments: args))
+
+        case "live-chat", "live_chat", "chat":
+            var args: [String: JSONValue] = [:]
+            if let enabled = parseBool(params["enabled"]) {
+                args["enabled"] = .bool(enabled)
+            } else if let rawAction = params["action"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                      !rawAction.isEmpty {
+                switch rawAction {
+                case "on", "show", "open", "enable":
+                    args["enabled"] = .bool(true)
+                case "off", "hide", "close", "disable":
+                    args["enabled"] = .bool(false)
+                case "toggle":
+                    break
+                default:
+                    return .failure(AgentURLActionError("Unsupported live-chat action '\(rawAction)'."))
+                }
+            }
+            if let windowID = params["window_id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !windowID.isEmpty {
+                args["window_id"] = .string(windowID)
+            }
+            return .success(ParsedURLAction(toolName: "toggle_live_chat", arguments: args))
+
+        case "game-reminder", "game_reminder", "remind":
+            let action = (params["action"] ?? "set").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard ["set", "remove", "clear"].contains(action) else {
+                return .failure(AgentURLActionError("Unsupported game-reminder action '\(action)'."))
+            }
+            var args: [String: JSONValue] = ["action": .string(action)]
+            if action == "clear" {
+                return .success(ParsedURLAction(toolName: "set_game_reminder", arguments: args))
+            }
+            guard let gameID = (params["game_id"] ?? params["id"])?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !gameID.isEmpty else {
+                return .failure(AgentURLActionError("game-reminder \(action) requires game_id."))
+            }
+            args["game_id"] = .string(gameID)
+            if action == "remove" {
+                return .success(ParsedURLAction(toolName: "set_game_reminder", arguments: args))
+            }
+            if let rawLeague = params["league"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !rawLeague.isEmpty {
+                guard let league = SportsLeague(rawValue: rawLeague) else {
+                    return .failure(AgentURLActionError("Unsupported league '\(rawLeague)'."))
+                }
+                args["league"] = .string(league.rawValue)
+            }
+            if let matchup = params["matchup"]?.trimmingCharacters(in: .whitespacesAndNewlines), !matchup.isEmpty {
+                args["matchup"] = .string(matchup)
+            }
+            if let startTime = params["start_time"]?.trimmingCharacters(in: .whitespacesAndNewlines), !startTime.isEmpty {
+                args["start_time"] = .string(startTime)
+            }
+            if let rawMode = params["mode"]?.trimmingCharacters(in: .whitespacesAndNewlines), !rawMode.isEmpty {
+                guard let mode = GameReminderAction(rawMode: rawMode) else {
+                    return .failure(AgentURLActionError("Unsupported game-reminder mode '\(rawMode)'."))
+                }
+                args["mode"] = .string(mode.rawValue)
+            }
+            if let rawService = params["service_id"]?.trimmingCharacters(in: .whitespacesAndNewlines), !rawService.isEmpty {
+                guard let service = StreamingServiceCatalog.resolveService(identifierOrAlias: rawService) else {
+                    return .failure(AgentURLActionError("Unknown streaming service_id '\(rawService)'."))
+                }
+                args["service_id"] = .string(service.id)
+            }
+            if let rawURL = (params["stream_url"] ?? params["url"])?.trimmingCharacters(in: .whitespacesAndNewlines), !rawURL.isEmpty {
+                guard case .success(let validated) = AgentSecurity.validateURL(rawURL, tier: .playbackAndNavigation) else {
+                    return .failure(AgentURLActionError("game-reminder stream_url must be a valid YouTube or streaming service https:// URL."))
+                }
+                args["stream_url"] = .string(validated.absoluteString)
+            }
+            if let rawLead = params["lead_time_seconds"] ?? params["lead"] {
+                guard let lead = Int(rawLead), (0...1800).contains(lead) else {
+                    return .failure(AgentURLActionError("lead_time_seconds must be an integer between 0 and 1800."))
+                }
+                args["lead_time_seconds"] = .int(lead)
+            }
+            return .success(ParsedURLAction(toolName: "set_game_reminder", arguments: args))
 
         default:
             return .failure(AgentURLActionError("Action '\(verb)' is not permitted via URL scheme."))

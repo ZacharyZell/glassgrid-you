@@ -255,6 +255,10 @@ public enum CommandPaletteAction: String, CaseIterable, Sendable {
     case importSyncBundle
     case flipLastStream
     case openQuickChannelSurf
+    case toggleLiveChat
+    case newWindowWithProfile
+    case switchWindowProfile
+    case manageGameReminders
 }
 
 /// Action payload executed when a Command Palette row is selected.
@@ -263,6 +267,7 @@ public enum CommandPalettePayload: Equatable, Sendable {
     case seekToChapter(Double)
     case launchPreset(UUID)
     case launchWorkspace(UUID)
+    case switchWindowProfile(UUID)
     case openPinnedFolder(UUID)
     case openStreamingService(String)
     case addStreamingServiceToMultiview(String)
@@ -468,6 +473,7 @@ public enum CommandPaletteEngine {
         bookmarks: [VideoBookmark] = [],
         recentStreams: [ChannelSurfEntry] = [],
         enabledServices: [StreamingService] = [],
+        profiles: [StreamingProfile] = [],
         isMultiviewActive: Bool = false,
         canAddMultiviewTile: Bool = false,
         actions: [CommandPaletteActionDescriptor],
@@ -691,16 +697,26 @@ public enum CommandPaletteEngine {
         channelEntries.sort { $0.score > $1.score }
         results.append(contentsOf: channelEntries.prefix(5).map(\.item))
 
-        // 6. App Actions
-        let rankedActions: [(score: Int, item: CommandPaletteItem)] = actions.compactMap { desc in
+        // 6. App Actions & Streaming Profiles
+        var rankedActionEntries: [(score: Int, item: CommandPaletteItem)] = actions.compactMap { desc in
             let titleScore = fuzzyScore(query: trimmed, in: desc.title) ?? 0
             let keywordScore = fuzzyScore(query: trimmed, in: desc.keywords).map { $0 - 80 } ?? 0
             let best = max(titleScore, keywordScore)
             guard best > 0 else { return nil }
             return (best, makeActionItem(desc))
         }
-        .sorted { $0.score > $1.score }
-        results.append(contentsOf: rankedActions.prefix(5).map(\.item))
+        for profile in profiles {
+            let nameScore = fuzzyScore(query: trimmed, in: profile.name) ?? 0
+            let labelScore = fuzzyScore(query: trimmed, in: "profile \(profile.name)").map { $0 - 40 } ?? 0
+            let best = max(nameScore, labelScore)
+            guard best > 0 else { continue }
+            rankedActionEntries.append((best, makeProfileItem(profile)))
+        }
+        rankedActionEntries.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.item.title < rhs.item.title
+        }
+        results.append(contentsOf: rankedActionEntries.prefix(5).map(\.item))
 
         // 6b. Enabled Streaming Services & quick-launch Companion site matching (e.g. "Twitch", "ESPN", "Netflix")
         if detectedYouTubeURL == nil && detectedCompanionURL == nil {
@@ -940,6 +956,18 @@ public enum CommandPaletteEngine {
             systemImage: desc.systemImage,
             shortcutHint: desc.shortcutHint,
             payload: .runAction(desc.action)
+        )
+    }
+
+    private static func makeProfileItem(_ profile: StreamingProfile) -> CommandPaletteItem {
+        CommandPaletteItem(
+            id: "profile-\(profile.id.uuidString)",
+            section: .actions,
+            title: "Switch Profile: \(profile.name)",
+            subtitle: profile.isDefault ? "Default Streaming Profile" : "Isolated Streaming Profile",
+            systemImage: profile.symbolName,
+            badgeText: profile.isDefault ? "Default" : "Profile",
+            payload: .switchWindowProfile(profile.id)
         )
     }
 }

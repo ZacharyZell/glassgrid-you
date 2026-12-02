@@ -328,6 +328,20 @@ struct YouTubeMacApp: App {
             }
             .keyboardShortcut("n", modifiers: .command)
 
+            Menu("New Window with Profile") {
+                ForEach(coordinator.settings.streamingProfiles) { profile in
+                    Button {
+                        coordinator.openNewWindow(
+                            profileID: profile.id,
+                            initialURL: nil,
+                            serviceID: nil
+                        )
+                    } label: {
+                        Label(profile.name, systemImage: profile.symbolName)
+                    }
+                }
+            }
+
             Button("New Tab") {
                 if let active = coordinator.commandTarget {
                     active.createTab()
@@ -866,6 +880,12 @@ struct YouTubeMacApp: App {
             .keyboardShortcut("i", modifiers: [.command, .option])
             .disabled(targetSnapshot == nil || anyFullscreen)
 
+            Button((targetSnapshot?.isLiveChatDrawerVisible ?? false) ? "Hide Live Chat" : "Show Live Chat") {
+                coordinator.commandTarget?.toggleLiveChatDrawer()
+            }
+            .keyboardShortcut("u", modifiers: [.command, .option])
+            .disabled(targetSnapshot == nil || anyFullscreen)
+
             Button(coordinator.settings.isEffectivelyDark ? "Switch to Day Mode" : "Switch to Night Mode") {
                 if let active = coordinator.commandTarget {
                     active.toggleDayNightMode()
@@ -995,6 +1015,21 @@ struct YouTubeMacApp: App {
         }
 
         CommandGroup(after: .windowArrangement) {
+            Menu("Switch Profile") {
+                ForEach(coordinator.settings.streamingProfiles) { profile in
+                    Button {
+                        _ = coordinator.commandTarget?.switchProfile(to: profile.id)
+                    } label: {
+                        if targetSnapshot?.activeProfileID == profile.id {
+                            Label(profile.name, systemImage: "checkmark")
+                        } else {
+                            Label(profile.name, systemImage: profile.symbolName)
+                        }
+                    }
+                }
+            }
+            .disabled(targetSnapshot == nil || anyFullscreen)
+
             Divider()
 
             Button("Save Multi-Display Workspace…") {

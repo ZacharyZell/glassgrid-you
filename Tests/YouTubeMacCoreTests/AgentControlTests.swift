@@ -130,12 +130,12 @@ final class AgentControlTests: XCTestCase {
         let ctx = AgentRequestContext(source: .mcpStdio, clientName: "test")
 
         // Initialize
-        XCTAssertEqual(handler.serverVersion, "1.7.0")
+        XCTAssertEqual(handler.serverVersion, "1.8.0")
         let initReq = Data(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#.utf8)
         if case .reply(let replyData) = await handler.handleMessageData(initReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: replyData) {
             XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["protocolVersion"]?.stringValue, "2025-06-18")
-            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.7.0")
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["serverInfo"]?.objectValue?["version"]?.stringValue, "1.8.0")
         } else {
             XCTFail("Expected initialize reply")
         }
@@ -145,14 +145,14 @@ final class AgentControlTests: XCTestCase {
         let notifRes = await handler.handleMessageData(notifReq, context: ctx, executor: executor)
         XCTAssertEqual(notifRes, .noResponse)
 
-        // tools/list returns all 45 tools with annotations
+        // tools/list returns all 50 tools with annotations
         let listReq = Data(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.utf8)
         if case .reply(let listData) = await handler.handleMessageData(listReq, context: ctx, executor: executor),
            let decoded = try? JSONValue.decode(from: listData),
            let tools = decoded.objectValue?["result"]?.objectValue?["tools"]?.arrayValue {
-            XCTAssertEqual(tools.count, 45)
+            XCTAssertEqual(tools.count, 50)
         } else {
-            XCTFail("Expected 45 tools from tools/list")
+            XCTFail("Expected 50 tools from tools/list")
         }
 
         // resources/list returns all 5 resources
@@ -511,7 +511,7 @@ final class AgentControlTests: XCTestCase {
     }
 
     func testMCPCatalogPreservesSurfaceAndExposesCleanBoxAndGridControls() {
-        XCTAssertEqual(AgentToolCatalog.tools.count, 45)
+        XCTAssertEqual(AgentToolCatalog.tools.count, 50)
         XCTAssertEqual(AgentToolCatalog.resources.count, 5)
 
         let transcriptTool = AgentToolCatalog.tool(named: "get_transcript")
@@ -967,6 +967,214 @@ final class AgentControlTests: XCTestCase {
             XCTAssertEqual(lastStreamAlias.arguments, [:])
         } else {
             XCTFail("Expected last-stream URL action alias to parse")
+        }
+    }
+
+    func testV180ToolCatalogPermissionsAnnotationsAndURLActions() async throws {
+        struct ExpectedV180Tool {
+            let name: String
+            let tier: AgentPermissionLevel
+            let readOnly: Bool
+            let idempotent: Bool
+            let destructive: Bool
+        }
+
+        let expectedV180Tools: [ExpectedV180Tool] = [
+            ExpectedV180Tool(name: "list_profiles", tier: .readOnly, readOnly: true, idempotent: true, destructive: false),
+            ExpectedV180Tool(name: "open_window_with_profile", tier: .playbackAndNavigation, readOnly: false, idempotent: false, destructive: false),
+            ExpectedV180Tool(name: "list_game_reminders", tier: .readOnly, readOnly: true, idempotent: true, destructive: false),
+            ExpectedV180Tool(name: "set_game_reminder", tier: .playbackAndNavigation, readOnly: false, idempotent: true, destructive: false),
+            ExpectedV180Tool(name: "toggle_live_chat", tier: .playbackAndNavigation, readOnly: false, idempotent: true, destructive: false)
+        ]
+
+        for expected in expectedV180Tools {
+            let tool = try XCTUnwrap(AgentToolCatalog.tool(named: expected.name), "Missing v1.8.0 tool: \(expected.name)")
+            XCTAssertEqual(tool.requiredTier, expected.tier, "Unexpected permission tier for \(expected.name)")
+            XCTAssertEqual(tool.readOnlyHint, expected.readOnly, "Unexpected readOnlyHint for \(expected.name)")
+            XCTAssertEqual(tool.idempotentHint, expected.idempotent, "Unexpected idempotentHint for \(expected.name)")
+            XCTAssertEqual(tool.destructiveHint, expected.destructive, "Unexpected destructiveHint for \(expected.name)")
+
+            let dict = tool.toMCPDictionary().objectValue
+            let annotations = dict?["annotations"]?.objectValue
+            XCTAssertEqual(annotations?["readOnlyHint"]?.boolValue, expected.readOnly)
+            XCTAssertEqual(annotations?["idempotentHint"]?.boolValue, expected.idempotent)
+            XCTAssertEqual(annotations?["destructiveHint"]?.boolValue, expected.destructive)
+        }
+
+        // Permission matrix enforcement via MCPProtocolHandler
+        let handler = MCPProtocolHandler()
+        let readOnlyExecutor = MockAgentExecutor(enabled: true, tier: .readOnly)
+        let playbackExecutor = MockAgentExecutor(enabled: true, tier: .playbackAndNavigation)
+        let ctx = AgentRequestContext(source: .mcpHTTP, clientName: "streamdeck")
+
+        for readOnlyTool in ["list_profiles", "list_game_reminders"] {
+            let req = Data(#"{"jsonrpc":"2.0","id":50,"method":"tools/call","params":{"name":"\#(readOnlyTool)","arguments":{}}}"#.utf8)
+            if case .reply(let data) = await handler.handleMessageData(req, context: ctx, executor: readOnlyExecutor),
+               let decoded = try? JSONValue.decode(from: data) {
+                XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+            } else {
+                XCTFail("Expected \(readOnlyTool) to succeed in readOnly")
+            }
+        }
+
+        let openProfileReq = Data(#"{"jsonrpc":"2.0","id":51,"method":"tools/call","params":{"name":"open_window_with_profile","arguments":{"name":"Sports"}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(openProfileReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected open_window_with_profile to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(openProfileReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected open_window_with_profile to succeed in playbackAndNavigation")
+        }
+
+        let setReminderReq = Data(#"{"jsonrpc":"2.0","id":52,"method":"tools/call","params":{"name":"set_game_reminder","arguments":{"action":"set","game_id":"nfl-1","league":"nfl","matchup":"KC @ BUF","mode":"auto_tune"}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(setReminderReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected set_game_reminder to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(setReminderReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected set_game_reminder to succeed in playbackAndNavigation")
+        }
+
+        let toggleChatReq = Data(#"{"jsonrpc":"2.0","id":53,"method":"tools/call","params":{"name":"toggle_live_chat","arguments":{"enabled":true}}}"#.utf8)
+        if case .reply(let data) = await handler.handleMessageData(toggleChatReq, context: ctx, executor: readOnlyExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, true)
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["structuredContent"]?.objectValue?["errorCode"]?.stringValue, "permission_denied")
+        } else {
+            XCTFail("Expected toggle_live_chat to be denied in readOnly")
+        }
+        if case .reply(let data) = await handler.handleMessageData(toggleChatReq, context: ctx, executor: playbackExecutor),
+           let decoded = try? JSONValue.decode(from: data) {
+            XCTAssertEqual(decoded.objectValue?["result"]?.objectValue?["isError"]?.boolValue, false)
+        } else {
+            XCTFail("Expected toggle_live_chat to succeed in playbackAndNavigation")
+        }
+
+        // SSRF / scheme validation enforced at playbackAndNavigation tier for v1.8.0 URL arguments
+        for unsafeURL in [
+            "http://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://127.0.0.1:41773/mcp",
+            "https://169.254.169.254/latest/meta-data",
+            "https://accounts.google.com/ServiceLogin",
+            "file:///etc/passwd"
+        ] {
+            if case .success = AgentSecurity.validateURL(unsafeURL, tier: .playbackAndNavigation) {
+                XCTFail("Expected unsafe URL to fail validation in playbackAndNavigation: \(unsafeURL)")
+            }
+        }
+
+        // AgentURLActionParser v1.8.0 verbs: profile, live-chat, game-reminder
+        if case .success(let profileParsed) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/profile?name=Sports&url=https://tv.youtube.com/live")!
+        ) {
+            XCTAssertEqual(profileParsed.toolName, "open_window_with_profile")
+            XCTAssertEqual(profileParsed.arguments["name"]?.stringValue, "Sports")
+            XCTAssertEqual(profileParsed.arguments["url"]?.stringValue, "https://tv.youtube.com/live")
+        } else {
+            XCTFail("Expected profile URL action to parse")
+        }
+
+        if case .success(let profileByID) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/open-profile?profile_id=11111111-2222-3333-4444-555555555555")!
+        ) {
+            XCTAssertEqual(profileByID.toolName, "open_window_with_profile")
+            XCTAssertEqual(profileByID.arguments["profile_id"]?.stringValue, "11111111-2222-3333-4444-555555555555")
+        } else {
+            XCTFail("Expected open-profile URL action to parse")
+        }
+
+        if case .success = AgentURLActionParser.parse(URL(string: "glassgridyou://action/profile")!) {
+            XCTFail("Expected profile URL action without name/id to fail")
+        }
+        if case .success = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/profile?name=Sports&url=http://127.0.0.1:41773/mcp")!
+        ) {
+            XCTFail("Expected unsafe loopback URL in profile action to fail")
+        }
+
+        if case .success(let chatToggle) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/live-chat")!
+        ) {
+            XCTAssertEqual(chatToggle.toolName, "toggle_live_chat")
+            XCTAssertEqual(chatToggle.arguments, [:])
+        } else {
+            XCTFail("Expected live-chat toggle URL action to parse")
+        }
+
+        if case .success(let chatEnable) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/chat?action=on&window_id=AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        ) {
+            XCTAssertEqual(chatEnable.toolName, "toggle_live_chat")
+            XCTAssertEqual(chatEnable.arguments["enabled"]?.boolValue, true)
+            XCTAssertEqual(chatEnable.arguments["window_id"]?.stringValue, "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")
+        } else {
+            XCTFail("Expected chat?action=on URL action to parse")
+        }
+
+        if case .success = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/live-chat?action=bogus")!
+        ) {
+            XCTFail("Expected invalid live-chat action to fail")
+        }
+
+        if case .success(let reminderSet) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/game-reminder?action=set&game_id=401&league=nfl&matchup=KC%20@%20BUF&mode=auto_tune&service_id=yttv&stream_url=https://tv.youtube.com/live/redzone&lead_time_seconds=300")!
+        ) {
+            XCTAssertEqual(reminderSet.toolName, "set_game_reminder")
+            XCTAssertEqual(reminderSet.arguments["action"]?.stringValue, "set")
+            XCTAssertEqual(reminderSet.arguments["game_id"]?.stringValue, "401")
+            XCTAssertEqual(reminderSet.arguments["league"]?.stringValue, "nfl")
+            XCTAssertEqual(reminderSet.arguments["matchup"]?.stringValue, "KC @ BUF")
+            XCTAssertEqual(reminderSet.arguments["mode"]?.stringValue, "auto_tune")
+            XCTAssertEqual(reminderSet.arguments["service_id"]?.stringValue, "yttv")
+            XCTAssertEqual(reminderSet.arguments["stream_url"]?.stringValue, "https://tv.youtube.com/live/redzone")
+            XCTAssertEqual(reminderSet.arguments["lead_time_seconds"]?.intValue, 300)
+        } else {
+            XCTFail("Expected game-reminder set URL action to parse")
+        }
+
+        if case .success(let reminderRemove) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/remind?action=remove&game_id=401")!
+        ) {
+            XCTAssertEqual(reminderRemove.toolName, "set_game_reminder")
+            XCTAssertEqual(reminderRemove.arguments["action"]?.stringValue, "remove")
+            XCTAssertEqual(reminderRemove.arguments["game_id"]?.stringValue, "401")
+        } else {
+            XCTFail("Expected remind remove URL action to parse")
+        }
+
+        if case .success(let reminderClear) = AgentURLActionParser.parse(
+            URL(string: "glassgridyou://action/game_reminder?action=clear")!
+        ) {
+            XCTAssertEqual(reminderClear.toolName, "set_game_reminder")
+            XCTAssertEqual(reminderClear.arguments["action"]?.stringValue, "clear")
+        } else {
+            XCTFail("Expected game_reminder clear URL action to parse")
+        }
+
+        // Unsafe URLs & out-of-range fields in game-reminder must fail closed
+        for badReminderURL in [
+            "glassgridyou://action/game-reminder?action=set&game_id=401&stream_url=http://127.0.0.1:41773/mcp",
+            "glassgridyou://action/game-reminder?action=set&game_id=401&stream_url=file:///etc/passwd",
+            "glassgridyou://action/game-reminder?action=set&game_id=401&stream_url=https://accounts.google.com/ServiceLogin",
+            "glassgridyou://action/game-reminder?action=set",
+            "glassgridyou://action/game-reminder?action=set&game_id=401&lead_time_seconds=9999"
+        ] {
+            if case .success = AgentURLActionParser.parse(URL(string: badReminderURL)!) {
+                XCTFail("Expected invalid/unsafe game-reminder URL action to fail: \(badReminderURL)")
+            }
         }
     }
 }

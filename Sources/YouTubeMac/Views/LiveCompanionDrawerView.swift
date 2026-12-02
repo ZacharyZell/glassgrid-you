@@ -1106,6 +1106,7 @@ struct LiveCompanionDrawerView: View {
         let rosterFiltered = store.filteredPlays(for: game.id, rosterOnly: showRosterPlaysInScores)
         let displayedPlays = showKeyPlaysInScores ? rosterFiltered.filter(\.isKeyPlay) : rosterFiltered
         let isPlaysExpanded = expandedPlayGameIDs.contains(game.id)
+        let activeReminder = controller.coordinator?.reminder(forGameID: game.id)
 
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack(spacing: 5) {
@@ -1134,6 +1135,10 @@ struct LiveCompanionDrawerView: View {
                 }
 
                 Spacer()
+
+                if game.status == .pregame {
+                    pregameReminderMenuPill(for: game, activeReminder: activeReminder)
+                }
 
                 Button {
                     if isPinnedToActive, let tabID = activeTargetTab?.id {
@@ -1292,7 +1297,86 @@ struct LiveCompanionDrawerView: View {
                     systemImage: isMenuBarPinned ? "pin.slash" : "menubar.rectangle"
                 )
             }
+
+            if game.status == .pregame {
+                Divider()
+                gameReminderMenuItems(for: game, activeReminder: activeReminder)
+            }
         }
+    }
+
+    @ViewBuilder
+    private func gameReminderMenuItems(for game: LiveGame, activeReminder: GameReminder?) -> some View {
+        Button {
+            _ = controller.coordinator?.setGameReminder(
+                game: game,
+                action: .notifyOnly,
+                serviceID: nil,
+                streamURL: nil,
+                leadTimeSeconds: 0
+            )
+        } label: {
+            if activeReminder?.action == .notifyOnly {
+                Label("Remind at Start", systemImage: "checkmark")
+            } else {
+                Label("Remind at Start", systemImage: "bell.fill")
+            }
+        }
+
+        Button {
+            _ = controller.coordinator?.setGameReminder(
+                game: game,
+                action: .autoTune,
+                serviceID: nil,
+                streamURL: nil,
+                leadTimeSeconds: 0
+            )
+        } label: {
+            if activeReminder?.action == .autoTune {
+                Label("Auto-Tune at Start", systemImage: "checkmark")
+            } else {
+                Label("Auto-Tune at Start", systemImage: "play.tv.fill")
+            }
+        }
+
+        if activeReminder != nil {
+            Divider()
+            Button(role: .destructive) {
+                controller.coordinator?.removeGameReminder(gameID: game.id)
+            } label: {
+                Label("Remove Reminder", systemImage: "bell.slash")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pregameReminderMenuPill(for game: LiveGame, activeReminder: GameReminder?) -> some View {
+        let isAutoTune = activeReminder?.action == .autoTune
+        let hasReminder = activeReminder != nil
+        Menu {
+            gameReminderMenuItems(for: game, activeReminder: activeReminder)
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: isAutoTune ? "play.tv.fill" : (hasReminder ? "bell.fill" : "bell"))
+                    .font(AppIconFont.xs(weight: .semibold))
+                if hasReminder {
+                    Text(isAutoTune ? "Auto-Tune" : "Remind")
+                        .font(AppFont.caption(weight: .semibold))
+                }
+            }
+            .foregroundStyle(hasReminder ? Color.white : Color.primary.opacity(0.84))
+            .padding(.horizontal, hasReminder ? AppSpacing.sm : 7)
+            .minHitTarget(24, shape: Capsule(style: .continuous))
+            .background(
+                Capsule(style: .continuous)
+                    .fill(hasReminder ? AppleTheme.accentFill : Color.primary.opacity(0.08))
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(isFrozen)
+        .help(hasReminder ? "Game-Start Reminder Active — Click to change or remove" : "Set Game-Start Reminder or Auto-Tune")
     }
 
     @ViewBuilder
@@ -2413,10 +2497,15 @@ struct LiveCompanionDrawerView: View {
                let chatURL,
                CompanionChatURLValidator.isAllowedChatURL(chatURL),
                (isLiveOrTwitch || manualChatTabID == tab.id) {
-                LazyCompanionChatWebView(url: chatURL, isResolvedDark: isResolvedDark)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .opacity(isFrozen ? 0.7 : 1.0)
-                    .allowsHitTesting(!isFrozen)
+                LazyCompanionChatWebView(
+                    url: chatURL,
+                    websiteDataStore: controller.activeWebsiteDataStore,
+                    isResolvedDark: isResolvedDark
+                )
+                .id("\(controller.activeProfileID.uuidString)|\(chatURL.absoluteString)")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(isFrozen ? 0.7 : 1.0)
+                .allowsHitTesting(!isFrozen)
             } else {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: AppSpacing.md) {
@@ -2924,6 +3013,7 @@ private extension View {
 /// never touches `TabWebViewHost`, and tears down navigation delegates and content on dismantle.
 private struct LazyCompanionChatWebView: NSViewRepresentable {
     let url: URL
+    let websiteDataStore: WKWebsiteDataStore
     let isResolvedDark: Bool
 
     func makeCoordinator() -> Coordinator {
@@ -2932,7 +3022,7 @@ private struct LazyCompanionChatWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = websiteDataStore
         config.applicationNameForUserAgent = BrowserTab.safariUserAgentSuffix
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.defaultWebpagePreferences.allowsContentJavaScript = true

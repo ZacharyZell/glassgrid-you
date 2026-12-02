@@ -1,5 +1,9 @@
 # GlassGrid You Changelog
 
+## [v1.8.0 Compatibility] - {PR_MERGE_DATE}
+
+Compatible with GlassGrid You v1.8.0+ (`50` local Streamable HTTP MCP tools, Multi-Account Streaming Profiles, Game-Start Auto-Tune & Local Reminders, and Companion Live Chat Pop-Out `⌘⌥U`).
+
 ## [v1.7.0 Compatibility] - {PR_MERGE_DATE}
 
 Compatible with GlassGrid You v1.7.0+ (`45` local Streamable HTTP MCP tools, Watch-Along Audio Ducking presets, `.glassgrid` portable sync bundles, and Quick Channel-Surf / Last Stream flip).

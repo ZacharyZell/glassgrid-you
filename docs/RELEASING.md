@@ -64,8 +64,8 @@ Run the release script with the target semantic version and build number:
 
 ```bash
 ./scripts/release-dmg.sh \
-  --version 1.7.0 \
-  --build 13 \
+  --version 1.8.0 \
+  --build 14 \
   --sparkle-public-key "<YOUR_BASE64_ED25519_PUBLIC_KEY>"
 ```
 
@@ -113,15 +113,16 @@ Every pushed update that changes user-facing features, services, shortcuts, or p
 
 ## 6. Publish the Release
 
-1. Tag and create a GitHub Release (`v1.3.0`) on [`ZacharyZell/glassgrid-you`](https://github.com/ZacharyZell/glassgrid-you/releases):
+1. Tag and create a GitHub Release (`v1.8.0`) on [`ZacharyZell/glassgrid-you`](https://github.com/ZacharyZell/glassgrid-you/releases):
    ```bash
-   git tag -a v1.3.0 -m "GlassGrid You v1.3.0"
-   git push origin v1.3.0
-   gh release create v1.3.0 \
-     build/release/GlassGrid-You-1.3.0.dmg \
-     build/release/GlassGrid-You-1.3.0.dmg.sha256 \
-     --title "GlassGrid You v1.3.0" \
+   git tag -a v1.8.0 -m "GlassGrid You v1.8.0"
+   git push origin v1.8.0
+   gh release create v1.8.0 \
+     build/release/GlassGrid-You-1.8.0.dmg \
+     build/release/GlassGrid-You-1.8.0.dmg.sha256 \
+     --title "GlassGrid You v1.8.0" \
      --generate-notes
    ```
-2. Ensure the website update (`docs/index.html`, `docs/changelog.html`, `docs/appcast.xml`, `docs/screenshots/`) is pushed to `main` so Sparkle 2 clients receive `https://glassgridyou.com/appcast.xml` immediately.
+   - Update [`extras/homebrew/glassgrid-you.rb`](../extras/homebrew/glassgrid-you.rb) with the `v1.8.0` source tarball SHA-256 (`curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz | shasum -a 256`); the formula builds 100% sandbox-clean offline (`SKIP_BUNDLED_PLUGINS=1`, embedding Sparkle `2.10.1` via `GLASSGRID_SPARKLE_LOCAL_PATH`) without `HOMEBREW_NO_SANDBOX=1` or `node`.
+2. Ensure the website update (`docs/index.html`, `docs/guide.html`, `docs/privacy.html`, `docs/changelog.html`, `docs/appcast.xml`, `docs/screenshots/`) is pushed to `main` so Sparkle 2 clients receive `https://glassgridyou.com/appcast.xml` immediately.
 3. Publish the updated `.dmg` in **Polar** (`buy.polar.sh`) so new direct purchasers receive the latest notarized build.

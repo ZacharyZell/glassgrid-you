@@ -1783,6 +1783,7 @@ public final class LivePulseStore {
         }
         if settings.livePulseEnabled, !isShutDown {
             coordinator?.evaluateSmartAudioFocus(snapshot: snapshot)
+            coordinator?.evaluateGameReminders(liveGames: snapshot.games)
         }
     }
 }

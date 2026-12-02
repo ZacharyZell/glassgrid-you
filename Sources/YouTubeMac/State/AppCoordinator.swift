@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import UniformTypeIdentifiers
+@preconcurrency import UserNotifications
 import WebKit
 import YouTubeMacCore
 
@@ -57,6 +58,15 @@ public final class AppCoordinator {
 
     @ObservationIgnored
     private var pendingLaunchRequests: [UUID: WindowLaunchRequest] = [:]
+
+    @ObservationIgnored
+    private var pendingProfileIDs: [UUID: UUID] = [:]
+
+    @ObservationIgnored
+    private var gameReminderTimerTask: Task<Void, Never>?
+
+    @ObservationIgnored
+    private var hasRequestedNotificationPermission = false
 
     @ObservationIgnored
     let floatingMiniPlayer: FloatingMiniPlayerController
@@ -156,6 +166,7 @@ public final class AppCoordinator {
             await self.syncThemeCookieToWebKitStore()
             self.initialThemeCookieSyncTask = nil
         }
+        reconcileGameReminderTimer()
     }
 
     /// All currently registered open window controllers in deterministic creation order.
@@ -222,10 +233,16 @@ public final class AppCoordinator {
 
         let isPrimary = windowOrder.isEmpty
         let launchRequest = pendingLaunchRequests.removeValue(forKey: windowID) ?? .standard
+        let requestedProfileID = pendingProfileIDs.removeValue(forKey: windowID)
+        let resolvedProfile = StreamingProfileCatalog.resolve(
+            id: requestedProfileID,
+            in: settings.streamingProfiles
+        )
         let controller = AppController(
             windowID: windowID,
             isPrimaryWindow: isPrimary,
             launchRequest: launchRequest,
+            initialProfileID: resolvedProfile.id,
             coordinator: self
         )
         controllersByID[windowID] = controller
@@ -237,12 +254,44 @@ public final class AppCoordinator {
         return controller
     }
 
-    /// Opens a fresh macOS window (`⌘N`) optionally preloaded with a URL or saved Multiview preset.
-    public func openNewWindow(request: WindowLaunchRequest = .standard) {
+    /// Opens a fresh macOS window (`⌘N`) optionally preloaded with a URL, saved Multiview preset, or Streaming Profile.
+    public func openNewWindow(request: WindowLaunchRequest = .standard, profileID: UUID? = nil) {
         let newID = UUID()
         pendingLaunchRequests[newID] = request
-        NSApp.activate(ignoringOtherApps: true)
+        let targetProfileID: UUID?
+        if let profileID {
+            targetProfileID = profileID
+        } else if case .workspaceWindow(let snapshot, _) = request {
+            targetProfileID = snapshot.profileID
+        } else {
+            targetProfileID = commandTarget?.activeProfileID
+        }
+        if let targetProfileID {
+            pendingProfileIDs[newID] = StreamingProfileCatalog.resolve(
+                id: targetProfileID,
+                in: settings.streamingProfiles
+            ).id
+        }
+        NSApp?.activate(ignoringOtherApps: true)
         openWindowHandler?(newID)
+    }
+
+    public func openNewWindow(
+        profileID: UUID,
+        initialURL: URL? = nil,
+        serviceID: String? = nil
+    ) {
+        let resolvedProfile = StreamingProfileCatalog.resolve(id: profileID, in: settings.streamingProfiles)
+        let request: WindowLaunchRequest
+        if let initialURL {
+            request = .url(initialURL, YouTubeURLRouter.preferredRoutingMode(for: initialURL))
+        } else if let serviceID,
+                  let service = StreamingServiceCatalog.service(id: serviceID) {
+            request = .url(service.homeURL, service.routingMode)
+        } else {
+            request = .standard
+        }
+        openNewWindow(request: request, profileID: resolvedProfile.id)
     }
 
     public func openURLInNewWindow(_ url: URL, routingMode: TabRoutingMode? = nil) {
@@ -409,6 +458,8 @@ public final class AppCoordinator {
         initialThemeCookieSyncTask = nil
         midnightRolloverTask?.cancel()
         midnightRolloverTask = nil
+        gameReminderTimerTask?.cancel()
+        gameReminderTimerTask = nil
         if let calendarDayObserver {
             NotificationCenter.default.removeObserver(calendarDayObserver)
             self.calendarDayObserver = nil
@@ -495,9 +546,10 @@ public final class AppCoordinator {
             WKWebsiteDataTypeFetchCache,
             WKWebsiteDataTypeOfflineWebApplicationCache
         ]
-        let store = WKWebsiteDataStore.default()
-        let records = await store.dataRecords(ofTypes: cacheTypes)
-        await store.removeData(ofTypes: cacheTypes, for: records)
+        for store in allManagedDataStores() {
+            let records = await store.dataRecords(ofTypes: cacheTypes)
+            await store.removeData(ofTypes: cacheTypes, for: records)
+        }
     }
 
     public var isSigningOutData: Bool = false
@@ -507,10 +559,11 @@ public final class AppCoordinator {
         isSigningOutData = true
         defer { isSigningOutData = false }
 
-        let store = WKWebsiteDataStore.default()
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
-        let records = await store.dataRecords(ofTypes: allTypes)
-        await store.removeData(ofTypes: allTypes, for: records)
+        for store in allManagedDataStores() {
+            let records = await store.dataRecords(ofTypes: allTypes)
+            await store.removeData(ofTypes: allTypes, for: records)
+        }
         await syncThemeCookieToWebKitStore()
 
         for controller in openWindows {
@@ -542,22 +595,22 @@ public final class AppCoordinator {
             controller.cancelSignInCheckTasks(forServiceID: service.id)
         }
 
-        let store = WKWebsiteDataStore.default()
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
+        for store in allManagedDataStores() {
+            let records = await store.dataRecords(ofTypes: allTypes)
+            let matchingRecords = records.filter { record in
+                StreamingServiceCatalog.matchesDataRecord(displayName: record.displayName, for: service)
+            }
+            if !matchingRecords.isEmpty {
+                await store.removeData(ofTypes: allTypes, for: matchingRecords)
+            }
 
-        let records = await store.dataRecords(ofTypes: allTypes)
-        let matchingRecords = records.filter { record in
-            StreamingServiceCatalog.matchesDataRecord(displayName: record.displayName, for: service)
-        }
-        if !matchingRecords.isEmpty {
-            await store.removeData(ofTypes: allTypes, for: matchingRecords)
-        }
-
-        // Also purge in-memory session cookies that can survive record removal until relaunch.
-        let cookieStore = store.httpCookieStore
-        let cookies = await cookieStore.allCookies()
-        for cookie in cookies where StreamingServiceCatalog.matchesCookieDomain(cookie.domain, for: service) {
-            await cookieStore.deleteCookie(cookie)
+            // Also purge in-memory session cookies that can survive record removal until relaunch.
+            let cookieStore = store.httpCookieStore
+            let cookies = await cookieStore.allCookies()
+            for cookie in cookies where StreamingServiceCatalog.matchesCookieDomain(cookie.domain, for: service) {
+                await cookieStore.deleteCookie(cookie)
+            }
         }
 
         settings.setServiceSignedIn(service.id, signedIn: false)
@@ -737,7 +790,8 @@ public final class AppCoordinator {
                     isMultiview: isMultiview,
                     layoutMode: isMultiview ? controller.multiviewLayoutMode : .auto,
                     splitRatios: isMultiview ? controller.multiviewSplitRatios : nil,
-                    activeAudioSlot: activeAudioSlot
+                    activeAudioSlot: activeAudioSlot,
+                    profileID: controller.activeProfile.isDefault ? nil : controller.activeProfileID
                 )
             )
         }
@@ -848,15 +902,25 @@ public final class AppCoordinator {
 
         let existingControllers = openWindows
         for (index, placement) in placements.enumerated() {
+            let resolvedProfile = StreamingProfileCatalog.resolve(
+                id: placement.snapshot.profileID,
+                in: settings.streamingProfiles
+            )
             if index < existingControllers.count {
                 let controller = existingControllers[index]
                 if let window = controller.mainWindow, !window.styleMask.contains(.fullScreen) {
                     window.setFrame(placement.targetFrame, display: true, animate: true)
                     window.orderFront(nil)
                 }
+                if controller.activeProfileID != resolvedProfile.id {
+                    _ = controller.switchProfile(to: resolvedProfile.id)
+                }
                 controller.applyWorkspaceSnapshot(placement.snapshot)
             } else {
-                openNewWindow(request: .workspaceWindow(placement.snapshot, targetFrame: placement.targetFrame))
+                openNewWindow(
+                    request: .workspaceWindow(placement.snapshot, targetFrame: placement.targetFrame),
+                    profileID: resolvedProfile.id
+                )
             }
         }
 
@@ -991,7 +1055,8 @@ public final class AppCoordinator {
                 pinnedFolders: settings.pinnedFolders,
                 pinnedChannels: settings.pinnedItems,
                 enabledServices: settings.enabledStreamingServiceIDs,
-                settings: syncSettings
+                settings: syncSettings,
+                profiles: settings.streamingProfiles
             ),
             tier: .fullControl
         )
@@ -1018,6 +1083,9 @@ public final class AppCoordinator {
         settings.pinnedFolders = resolved.pinnedFolders
         settings.pinnedItems = resolved.pinnedChannels
         settings.enabledStreamingServiceIDs = resolved.enabledServices
+        if mode == .replace || !resolved.profiles.isEmpty {
+            settings.streamingProfiles = StreamingProfileCatalog.normalize(resolved.profiles)
+        }
 
         let s = resolved.settings.sanitized()
         settings.appearance = s.appearance
@@ -1316,6 +1384,15 @@ public final class AppCoordinator {
                 controller.syncCompactHeaderModeFromSettings()
             }
         }
+        settings.onGameRemindersDidChange = { [weak self] in
+            self?.reconcileGameReminderTimer()
+        }
+        settings.onStreamingProfilesDidChange = { [weak self] in
+            guard let self else { return }
+            for controller in self.openWindows {
+                controller.reconcileActiveProfileIfNeeded()
+            }
+        }
     }
 
     private func bindSharedFloatingMiniPlayerCallbacks() {
@@ -1481,13 +1558,42 @@ public final class AppCoordinator {
     }
 
     public func syncThemeCookieToWebKitStore() async {
-        let cookieStore = WKWebsiteDataStore.default().httpCookieStore
+        let systemIsDark = (NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) ?? .darkAqua) == .darkAqua
+        for store in activeThemeSyncDataStores() {
+            await syncThemeCookie(to: store, systemIsDark: systemIsDark)
+        }
+    }
+
+    private func activeThemeSyncDataStores() -> [WKWebsiteDataStore] {
+        var stores: [WKWebsiteDataStore] = [.default()]
+        var seenCustomIDs: Set<UUID> = []
+        for controller in openWindows {
+            let profile = controller.activeProfile
+            if !profile.isDefault,
+               !StreamingProfileCatalog.isAllZeroUUID(profile.id),
+               seenCustomIDs.insert(profile.id).inserted {
+                stores.append(WKWebsiteDataStore(forIdentifier: profile.id))
+            }
+        }
+        for profile in settings.streamingProfiles where !profile.isDefault && !StreamingProfileCatalog.isAllZeroUUID(profile.id) {
+            if seenCustomIDs.insert(profile.id).inserted {
+                stores.append(WKWebsiteDataStore(forIdentifier: profile.id))
+            }
+        }
+        return stores
+    }
+
+    private func allManagedDataStores() -> [WKWebsiteDataStore] {
+        activeThemeSyncDataStores()
+    }
+
+    private func syncThemeCookie(to store: WKWebsiteDataStore, systemIsDark: Bool) async {
+        let cookieStore = store.httpCookieStore
         let allCookies = await cookieStore.allCookies()
         let existingPREF = allCookies.first { cookie in
             cookie.name == "PREF"
                 && YouTubeURLRouter.isYouTubeHost(cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")))
         }
-        let systemIsDark = (NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) ?? .darkAqua) == .darkAqua
         let merged = YouTubeThemeCookie.mergedPREFValue(
             existingPREF?.value,
             appearance: settings.appearance,
@@ -1511,5 +1617,370 @@ public final class AppCoordinator {
         if let cookie = HTTPCookie(properties: properties) {
             await cookieStore.setCookie(cookie)
         }
+    }
+
+    // MARK: - Multi-Account Streaming Profiles & WebKit Store Isolation
+
+    /// Maps Default, `nil`, or all-zero UUID strictly to `WKWebsiteDataStore.default()`,
+    /// and custom non-zero profile IDs to `WKWebsiteDataStore(forIdentifier:)`.
+    public func dataStore(for profileID: UUID?) -> WKWebsiteDataStore {
+        let resolved = StreamingProfileCatalog.resolve(id: profileID, in: settings.streamingProfiles)
+        guard !resolved.isDefault,
+              !StreamingProfileCatalog.isAllZeroUUID(resolved.id),
+              resolved.id != StreamingProfileCatalog.defaultProfileID else {
+            return .default()
+        }
+        return WKWebsiteDataStore(forIdentifier: resolved.id)
+    }
+
+    @discardableResult
+    public func createStreamingProfile(
+        name: String,
+        symbolName: String = "person.crop.circle.fill",
+        accent: StreamingProfileAccent = .blue
+    ) -> StreamingProfile? {
+        let current = StreamingProfileCatalog.normalize(settings.streamingProfiles)
+        guard current.count < StreamingProfileCatalog.maxProfiles else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Maximum \(StreamingProfileCatalog.maxProfiles) Profiles Reached")
+            return nil
+        }
+
+        let cleanName = StreamingProfileCatalog.sanitizeName(name)
+        guard !cleanName.isEmpty else { return nil }
+        guard !current.contains(where: { $0.name.caseInsensitiveCompare(cleanName) == .orderedSame }) else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Profile \"\(cleanName)\" Already Exists")
+            return nil
+        }
+
+        let created = StreamingProfile(
+            name: cleanName,
+            symbolName: symbolName,
+            accent: accent,
+            isDefault: false,
+            createdAt: Date()
+        )
+        var next = current
+        next.append(created)
+        settings.streamingProfiles = next
+
+        guard let persisted = settings.streamingProfiles.first(where: { $0.id == created.id }) else {
+            return nil
+        }
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let store = self.dataStore(for: persisted.id)
+            let systemIsDark = (NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) ?? .darkAqua) == .darkAqua
+            await self.syncThemeCookie(to: store, systemIsDark: systemIsDark)
+        }
+        commandTarget?.showHUD(icon: persisted.symbolName, message: "Created Profile \"\(persisted.name)\"")
+        return persisted
+    }
+
+    public func updateStreamingProfile(
+        id: UUID,
+        name: String? = nil,
+        symbolName: String? = nil,
+        accent: StreamingProfileAccent? = nil
+    ) {
+        var current = StreamingProfileCatalog.normalize(settings.streamingProfiles)
+        guard let idx = current.firstIndex(where: { $0.id == id }) else { return }
+        let existing = current[idx]
+
+        let nextName: String
+        if let name {
+            let cleaned = StreamingProfileCatalog.sanitizeName(name)
+            if cleaned.isEmpty {
+                nextName = existing.name
+            } else if current.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(cleaned) == .orderedSame }) {
+                return
+            } else {
+                nextName = cleaned
+            }
+        } else {
+            nextName = existing.name
+        }
+
+        let nextSymbol = symbolName.map(StreamingProfileCatalog.sanitizeSymbolName) ?? existing.symbolName
+        let nextAccent = accent ?? existing.accent
+
+        current[idx] = StreamingProfile(
+            id: existing.id,
+            name: nextName,
+            symbolName: nextSymbol,
+            accent: nextAccent,
+            isDefault: existing.isDefault,
+            createdAt: existing.createdAt
+        )
+        settings.streamingProfiles = current
+    }
+
+    public func activeWindowCount(forProfileID id: UUID) -> Int {
+        let resolvedID = StreamingProfileCatalog.resolve(id: id, in: settings.streamingProfiles).id
+        return openWindows.filter { $0.activeProfileID == resolvedID }.count
+    }
+
+    public func isProfileDataStoreInUse(_ id: UUID) -> Bool {
+        guard !StreamingProfileCatalog.isAllZeroUUID(id) else { return true }
+        return openWindows.contains { controller in
+            controller.activeProfileID == id
+                || controller.tabs.contains(where: { $0.profileID == id })
+                || (controller.isLiveChatDrawerVisible && controller.activeProfileID == id)
+                || (controller.isLivePulseDrawerVisible && controller.activeProfileID == id)
+                || (controller.isOnboardingPresented && controller.activeProfileID == id)
+        }
+    }
+
+    public func clearStreamingProfileData(id: UUID) async -> Bool {
+        guard !StreamingProfileCatalog.isAllZeroUUID(id),
+              id != StreamingProfileCatalog.defaultProfileID,
+              let profile = settings.streamingProfiles.first(where: { $0.id == id }),
+              !profile.isDefault else {
+            return false
+        }
+
+        guard !hasAnyWindowInLiveFullscreen,
+              !floatingMiniPlayer.hasLiveFullscreenTab else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before clearing profile data")
+            return false
+        }
+
+        // Apple WebKit invariant: every WKWebView using the identifier store must be released before removal.
+        guard !isProfileDataStoreInUse(profile.id) else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Close windows using \"\(profile.name)\" before clearing data")
+            return false
+        }
+
+        do {
+            try await WKWebsiteDataStore.remove(forIdentifier: profile.id)
+            commandTarget?.showHUD(icon: "trash", message: "Cleared Data for \"\(profile.name)\"")
+            return true
+        } catch {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Failed to Clear Profile Data")
+            return false
+        }
+    }
+
+    public func deleteStreamingProfile(id: UUID, removeSiteData: Bool = true) async -> Bool {
+        guard !StreamingProfileCatalog.isAllZeroUUID(id),
+              id != StreamingProfileCatalog.defaultProfileID,
+              let profile = settings.streamingProfiles.first(where: { $0.id == id }),
+              !profile.isDefault else {
+            return false
+        }
+
+        guard !hasAnyWindowInLiveFullscreen,
+              !floatingMiniPlayer.hasLiveFullscreenTab else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Exit fullscreen before deleting profile")
+            return false
+        }
+
+        guard !isProfileDataStoreInUse(profile.id) else {
+            commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Close windows using \"\(profile.name)\" before deleting")
+            return false
+        }
+
+        if removeSiteData {
+            do {
+                try await WKWebsiteDataStore.remove(forIdentifier: profile.id)
+            } catch {
+                commandTarget?.showHUD(icon: "exclamationmark.triangle", message: "Failed to Remove Profile Store")
+                return false
+            }
+        }
+
+        settings.streamingProfiles = settings.streamingProfiles.filter { $0.id != profile.id }
+        commandTarget?.showHUD(icon: "trash", message: "Deleted Profile \"\(profile.name)\"")
+        return true
+    }
+
+    // MARK: - Game-Start Auto-Tune & Local Reminders
+
+    private var canUseUserNotifications: Bool {
+        NSApp != nil
+            && Bundle.main.bundleURL.pathExtension == "app"
+            && Bundle.main.bundleIdentifier != nil
+    }
+
+    @discardableResult
+    public func setGameReminder(
+        game: LiveGame,
+        action: GameReminderAction = .notifyOnly,
+        serviceID: String? = nil,
+        streamURL: URL? = nil,
+        leadTimeSeconds: TimeInterval = 0
+    ) -> GameReminder? {
+        let startTime = game.startTime ?? Date().addingTimeInterval(60)
+        let matchup = "\(game.away.abbreviation) @ \(game.home.abbreviation)"
+        return setGameReminder(
+            gameID: game.id,
+            league: game.league,
+            matchup: matchup,
+            startTime: startTime,
+            action: action,
+            serviceID: serviceID,
+            streamURL: streamURL,
+            leadTimeSeconds: leadTimeSeconds,
+            tier: .fullControl
+        )
+    }
+
+    @discardableResult
+    public func setGameReminder(
+        gameID: String,
+        league: SportsLeague,
+        matchup: String,
+        startTime: Date,
+        action: GameReminderAction = .notifyOnly,
+        serviceID: String? = nil,
+        streamURL: URL? = nil,
+        leadTimeSeconds: TimeInterval = 0,
+        tier: AgentPermissionLevel = .fullControl
+    ) -> GameReminder? {
+        let cleanGameID = AgentSecurity.sanitizeWebText(gameID, maxLength: 80).text
+        guard !cleanGameID.isEmpty else { return nil }
+
+        if canUseUserNotifications && !hasRequestedNotificationPermission {
+            hasRequestedNotificationPermission = true
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        }
+
+        let cleanStreamURLString = GameReminderStoreCodec.sanitizeStreamURLString(streamURL?.absoluteString, tier: tier)
+        let reminder = GameReminder(
+            gameID: cleanGameID,
+            league: league,
+            matchup: matchup,
+            startTime: startTime,
+            action: action,
+            streamURLString: cleanStreamURLString,
+            serviceID: serviceID,
+            leadTimeSeconds: leadTimeSeconds,
+            createdAt: Date(),
+            firedAt: nil
+        )
+        let next = GameReminderStoreCodec.upsert(reminder, into: settings.gameReminders, tier: tier)
+        settings.gameReminders = next
+        reconcileGameReminderTimer()
+
+        let stored = next.first(where: { $0.gameID == cleanGameID })
+        if let stored {
+            let hudMessage = stored.action == .autoTune
+                ? "Auto-Tune Set: \(stored.matchup)"
+                : "Reminder Set: \(stored.matchup)"
+            commandTarget?.showHUD(icon: stored.action.symbolName, message: hudMessage)
+        }
+        return stored
+    }
+
+    public func reminder(forGameID gameID: String) -> GameReminder? {
+        let clean = AgentSecurity.sanitizeWebText(gameID, maxLength: 80).text
+        return settings.gameReminders.first(where: { $0.gameID == clean })
+    }
+
+    public func removeGameReminder(gameID: String) {
+        let previousCount = settings.gameReminders.count
+        let next = GameReminderStoreCodec.remove(gameID: gameID, from: settings.gameReminders)
+        settings.gameReminders = next
+        reconcileGameReminderTimer()
+        if next.count < previousCount {
+            commandTarget?.showHUD(icon: "bell.slash", message: "Removed Game Reminder")
+        }
+    }
+
+    public func clearAllGameReminders() {
+        let hadAny = !settings.gameReminders.isEmpty
+        settings.gameReminders = []
+        reconcileGameReminderTimer()
+        if hadAny {
+            commandTarget?.showHUD(icon: "bell.slash", message: "Cleared Game Reminders")
+        }
+    }
+
+    public func evaluateGameReminders(liveGames: [LiveGame]? = nil, now: Date = Date()) {
+        guard !settings.gameReminders.isEmpty else {
+            reconcileGameReminderTimer()
+            return
+        }
+
+        let games = liveGames ?? livePulseStore.snapshot.games
+        let result = GameReminderEvaluator.evaluateDue(
+            reminders: settings.gameReminders,
+            now: now,
+            liveGames: games
+        )
+        if result.didChange {
+            settings.gameReminders = result.updatedReminders
+        }
+        reconcileGameReminderTimer()
+
+        for due in result.dueReminders {
+            deliverLocalNotification(for: due)
+            if due.action == .autoTune {
+                let isFullscreen = hasAnyWindowInLiveFullscreen
+                    || floatingMiniPlayer.hasLiveFullscreenTab
+                    || openWindows.contains(where: {
+                        $0.mainWindow?.styleMask.contains(.fullScreen) == true || $0.isWindowInNativeFullScreen
+                    })
+                if isFullscreen {
+                    commandTarget?.showHUD(icon: "play.tv.fill", message: "Game Starting: \(due.matchup)")
+                    continue
+                }
+                if let target = GameReminderEvaluator.resolveAutoTuneTarget(
+                    for: due,
+                    enabledServiceIDs: settings.enabledStreamingServiceIDs,
+                    tier: .fullControl
+                ) {
+                    if let controller = commandTarget {
+                        if controller.isMultiviewActive && controller.canAddMultiviewTile {
+                            controller.addTileToMultiview(url: target.url, routingMode: target.routingMode)
+                        } else {
+                            controller.createTab(url: target.url, select: true, routingMode: target.routingMode)
+                        }
+                        controller.focusMainWindow()
+                        controller.showHUD(icon: "play.tv.fill", message: "Auto-Tuned: \(due.matchup)")
+                    } else {
+                        openURLInNewWindow(target.url, routingMode: target.routingMode)
+                    }
+                }
+            } else {
+                commandTarget?.showHUD(icon: "bell.fill", message: "Starting Soon: \(due.matchup)")
+            }
+        }
+    }
+
+    private func reconcileGameReminderTimer() {
+        let hasPending = settings.gameReminders.contains(where: \.isPending)
+        guard hasPending else {
+            gameReminderTimerTask?.cancel()
+            gameReminderTimerTask = nil
+            return
+        }
+        guard gameReminderTimerTask == nil else { return }
+        gameReminderTimerTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled, let self else { return }
+                guard self.settings.gameReminders.contains(where: \.isPending) else {
+                    self.gameReminderTimerTask = nil
+                    return
+                }
+                self.evaluateGameReminders()
+            }
+        }
+    }
+
+    private func deliverLocalNotification(for reminder: GameReminder) {
+        guard canUseUserNotifications else { return }
+        let content = UNMutableNotificationContent()
+        content.title = reminder.action == .autoTune ? "Auto-Tuning: \(reminder.matchup)" : "Game Starting: \(reminder.matchup)"
+        content.body = "\(reminder.league.displayName) tip-off / kickoff"
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "glassgrid.gameReminder.\(reminder.id.uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request) { _ in }
     }
 }

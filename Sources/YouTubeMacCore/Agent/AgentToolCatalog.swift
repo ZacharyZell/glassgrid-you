@@ -71,7 +71,7 @@ public struct AgentResourceDefinition: Sendable {
     }
 }
 
-/// Single source of truth for all 45 GlassGrid You MCP tools and 5 read-only resources.
+/// Single source of truth for all 50 GlassGrid You MCP tools and 5 read-only resources.
 public enum AgentToolCatalog {
     public static let resources: [AgentResourceDefinition] = [
         AgentResourceDefinition(
@@ -700,6 +700,67 @@ public enum AgentToolCatalog {
             inputSchema: schema(properties: [
                 "window_id": strProp("Optional target window UUID string.")
             ])
+        ),
+
+        // 46-50: v1.8.0 Streaming Profiles, Game Reminders & Live Chat Pop-Out
+        AgentToolDefinition(
+            name: "list_profiles",
+            description: "List configured streaming profiles (metadata only; excludes cookies, tokens, and site data) and open window counts.",
+            requiredTier: .readOnly,
+            inputSchema: schema(properties: [:]),
+            readOnlyHint: true,
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "open_window_with_profile",
+            description: "Open a new GlassGrid You window isolated to a streaming profile (by profile_id or name) with an optional validated HTTPS URL.",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "profile_id": strProp("Optional streaming profile UUID string."),
+                "name": strProp("Optional case-insensitive streaming profile name."),
+                "url": strProp("Optional HTTPS URL to open in the new profile window.")
+            ]),
+            openWorldHint: true
+        ),
+        AgentToolDefinition(
+            name: "list_game_reminders",
+            description: "List scheduled Live Pulse game-start reminders and Auto-Tune triggers.",
+            requiredTier: .readOnly,
+            inputSchema: schema(properties: [
+                "include_fired": boolProp("Include reminders that have already fired (default false).")
+            ]),
+            readOnlyHint: true,
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "set_game_reminder",
+            description: "Schedule, update, remove, or clear a Live Pulse game-start notification or Auto-Tune reminder (max 24 reminders).",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(
+                properties: [
+                    "action": enumProp(["set", "remove", "clear"], "Reminder action."),
+                    "game_id": strProp("ESPN Live Pulse game ID (required for set and remove)."),
+                    "league": enumProp(SportsLeague.allCases.map(\.rawValue), "Sports league code (e.g. nfl, nba, mlb, nhl)."),
+                    "matchup": strProp("Human-readable matchup label (e.g. 'KC @ BUF')."),
+                    "start_time": strProp("ISO-8601 game start timestamp (optional when game_id is in the active scoreboard)."),
+                    "mode": enumProp(["notify_only", "auto_tune"], "Reminder action mode (default notify_only)."),
+                    "service_id": strProp("Optional streaming service ID for Auto-Tune target."),
+                    "stream_url": strProp("Optional validated HTTPS stream URL for Auto-Tune target."),
+                    "lead_time_seconds": intProp("Optional lead time before game start in seconds (0..1800, default 0).", min: 0, max: 1800)
+                ],
+                required: ["action"]
+            ),
+            idempotentHint: true
+        ),
+        AgentToolDefinition(
+            name: "toggle_live_chat",
+            description: "Show, hide, or toggle the pop-out Companion Live Chat drawer (⌘⌥U) for the active YouTube or Twitch stream.",
+            requiredTier: .playbackAndNavigation,
+            inputSchema: schema(properties: [
+                "enabled": boolProp("Explicit Live Chat drawer state (omit to toggle)."),
+                "window_id": strProp("Optional target window UUID string.")
+            ]),
+            idempotentHint: true
         )
     ]
 

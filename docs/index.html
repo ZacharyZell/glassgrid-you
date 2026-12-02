@@ -95,7 +95,7 @@
 
         <ul class="trust-strip" aria-label="Key product highlights">
           <li>macOS 14.0+</li>
-          <li>Apple Notarized v1.7.0</li>
+          <li>Apple Notarized v1.8.0</li>
           <li>Sparkle 2 EdDSA</li>
           <li>Zero Electron</li>
           <li>Free v1.x Updates</li>
@@ -146,15 +146,16 @@
         <div class="showcase-list">
           <article class="showcase">
             <div class="showcase-copy">
-              <span class="section-label">Multiview &amp; Live Sports · <a href="changelog.html#v1-7-0">Updated in v1.7.0</a></span>
-              <h3>Quad-Box Multiview, Watch-Along Mix &amp; Quick Channel-Surf.</h3>
-              <p>Watch up to four simultaneous streams per window in Grid, Spotlight, or Stacked layouts—mixing YouTube, YouTube TV (FairPlay DRM), Twitch, Crunchyroll, ESPN, NFL+, Peacock, and any HTTPS stream across one or multiple displays.</p>
+              <span class="section-label">Multiview &amp; Live Sports · <a href="changelog.html#v1-8-0">Updated in v1.8.0</a></span>
+              <h3>Quad-Box Multiview, Multi-Account Profiles &amp; Quick Channel-Surf.</h3>
+              <p>Watch up to four simultaneous streams per window in Grid, Spotlight, or Stacked layouts—mixing YouTube, YouTube TV (FairPlay DRM), Twitch, Crunchyroll, ESPN, NFL+, Peacock, and any HTTPS stream across isolated profiles and multiple displays.</p>
               <ul class="feature-bullets">
+                <li><strong>Multi-Account Streaming Profiles (<code>WKWebsiteDataStore(forIdentifier:)</code> · v1.8.0):</strong> Run up to <code>8</code> isolated streaming profiles (custom SF Symbol &amp; <code>8</code> accent colors) so personal, sports, or work accounts stay cleanly separated across windows and workspaces—with metadata-only <code>.glassgrid</code> sync.</li>
                 <li><strong>Configurable Audio Ducking (<code>5%&ndash;60%</code>) &amp; Watch-Along Mix (<code>15%/25%/40%</code>):</strong> Press <kbd>⌘⌥1–4</kbd> for exclusive focus, tune background stream volume from <code>5%</code> to <code>60%</code> with instant <strong>15% / 25% / 40%</strong> Watch-Along Mix presets, or open any tile&rsquo;s <strong>Volume Slider</strong> popover (0%&ndash;100% + 1-click <em>Reset Mix</em>) alongside 120Hz draggable dividers.</li>
                 <li><strong>Quick Channel-Surf (<kbd>⌘⇧J</kbd>) &amp; Last Stream Flip (<kbd>⌘J</kbd>):</strong> Bounce immediately back and forth between your current and previous stream across all 18 services and Companion tabs, or browse up to 24 deduplicated recent streams from <strong>Navigate</strong> or <kbd>⌘K</kbd>.</li>
                 <li><strong>Zero-Latency Solo Tile (<kbd>⌘⌥Z</kbd>), Watch-Along Offset Lock &amp; Watch-Party Sync Links (<code>wp=1</code>):</strong> Expand any tile full-window while keeping the other 3 streams live; sync every stream to the live edge in one click, lock relative watch-along offsets (<code>-300s&hellip;+300s</code>), export/import <code>.glassgrid</code> Multi-Mac sync bundles, or share exact multi-stream sessions via <strong>Copy Watch-Party Sync Link</strong> (<code>glassgridyou://multiview?...&amp;wp=1</code>).</li>
-                <li><strong>Multi-Display Sports Wall Workspaces &amp; Opt-In Smart Audio Auto-Focus:</strong> Save and relaunch full multi-window, multi-monitor streaming setups from the <strong>Window</strong> menu or <kbd>⌘K</kbd>; optionally enable <strong>Smart Sports Audio Auto-Focus</strong> (strictly <strong>OFF by default</strong>, requires Live Pulse, zero extra network requests) to shift audio automatically to crunch-time games with a 45s dwell lock and 90s manual grace (<kbd>⌘⌥1–4</kbd>).</li>
-                <li><strong>Live Stream Sync Micro-Nudge &amp; Reactive Live Pulse (<kbd>⌘⌥B</kbd> / <kbd>⌘⌥I</kbd>):</strong> Fine-tune broadcast delay per tile (<strong>−5s</strong>, <strong>−1s</strong>, <strong>+1s</strong>, <strong>+5s</strong>, <strong>Jump to Live</strong>) and pair Multiview with opt-in live NFL/NBA/MLB/NHL scores, fantasy tracking, and read-only odds in <a href="#live-pulse">Live Pulse</a> below.</li>
+                <li><strong>Multi-Display Sports Wall Workspaces &amp; Opt-In Smart Audio Auto-Focus:</strong> Save and relaunch full multi-window, multi-monitor streaming setups (including per-window profile bindings) from the <strong>Window</strong> menu or <kbd>⌘K</kbd>; optionally enable <strong>Smart Sports Audio Auto-Focus</strong> (strictly <strong>OFF by default</strong>, requires Live Pulse, zero extra network requests) to shift audio automatically to crunch-time games with a 45s dwell lock and 90s manual grace (<kbd>⌘⌥1–4</kbd>).</li>
+                <li><strong>Live Stream Sync Micro-Nudge &amp; Reactive Live Pulse (<kbd>⌘⌥B</kbd> / <kbd>⌘⌥I</kbd>):</strong> Fine-tune broadcast delay per tile (<strong>−5s</strong>, <strong>−1s</strong>, <strong>+1s</strong>, <strong>+5s</strong>, <strong>Jump to Live</strong>) and pair Multiview with opt-in live NFL/NBA/MLB/NHL scores, Game-Start Auto-Tune reminders, fantasy tracking, and read-only odds in <a href="#live-pulse">Live Pulse</a> below.</li>
               </ul>
             </div>
             <div class="showcase-media">
@@ -172,14 +173,14 @@
 
           <article class="showcase showcase--reverse" id="live-pulse">
             <div class="showcase-copy">
-              <span class="section-label">Live Pulse &amp; Notes Companion · <a href="changelog.html#v1-5-0">Updated in v1.5.0</a></span>
-              <h3>Live Scoreboards, Sparklines, DVR Mask, Fantasy &amp; Persistent Notes.</h3>
-              <p>Sports scoreboards, fantasy tracking, and read-only odds are strictly <strong>OFF by default</strong>—while the Companion Drawer&rsquo;s 6th <strong>Notes</strong> tab stays ready anytime for Follow-Playback transcripts, Timestamped Bookmarks, and Obsidian Markdown export with zero background sports requests.</p>
+              <span class="section-label">Live Pulse, Auto-Tune &amp; Live Chat · <a href="changelog.html#v1-8-0">Updated in v1.8.0</a></span>
+              <h3>Live Scoreboards, Game-Start Auto-Tune, Companion Live Chat &amp; Notes.</h3>
+              <p>Sports scoreboards, fantasy tracking, and read-only odds are strictly <strong>OFF by default</strong>—while the Companion Drawer&rsquo;s 6th <strong>Notes</strong> tab and standalone <strong>Live Chat Pop-Out (<kbd>⌘⌥U</kbd>)</strong> stay ready anytime without background sports polling.</p>
               <ul class="feature-bullets">
-                <li><strong>Reactive Ticker (<kbd>⌘⌥B</kbd>) &amp; 6-Tab Companion Drawer (<kbd>⌘⌥I</kbd>):</strong> <code>30pt</code> floating pill rail and resizable <code>280–440pt</code> drawer (<strong>Matchup</strong>, <strong>Players</strong>, <strong>Scores</strong>, <strong>Markets</strong>, <strong>Notes</strong>, and tabbed Multiview <strong>Chat</strong>) with passive local stream detection, 90s ad-break hysteresis, and 1-click regional disambiguation.</li>
+                <li><strong>Reactive Ticker (<kbd>⌘⌥B</kbd>), 6-Tab Drawer (<kbd>⌘⌥I</kbd>) &amp; Companion Live Chat (<kbd>⌘⌥U</kbd>):</strong> <code>30pt</code> floating pill rail, <code>280–440pt</code> Live Pulse drawer (<strong>Matchup</strong>, <strong>Players</strong>, <strong>Scores</strong>, <strong>Markets</strong>, <strong>Notes</strong>, and Multiview <strong>Chat</strong>), plus a dedicated resizable (<code>280–520pt</code>) <strong>Live Chat Pop-Out (<kbd>⌘⌥U</kbd>)</strong> for YouTube &amp; Twitch using your active profile with zero script injection.</li>
+                <li><strong>Game-Start Auto-Tune &amp; Local Reminders (<code>UNUserNotificationCenter</code> · v1.8.0):</strong> Schedule up to <code>24</code> pregame local alerts or automatic stream launches (<code>0–1800s</code> lead time) from Live Pulse game cards, CLI, or MCP—delivering 100% offline on-device macOS notifications with fullscreen-safe HUD fallback.</li>
                 <li><strong>Win-Probability Sparklines, Key Plays &amp; 1-Click DVR Score Mask:</strong> Track live ESPN <code>winProbabilityHistory</code> trend sparklines, filter Play-by-Play to high-impact <strong>Key Plays</strong>, and shield scores across Ticker, Drawer, Notch Island, and Menu Bar pins for DVR viewing.</li>
-                <li><strong>Starter vs. Bench (<code>BN</code>), <code>#1–#4</code> Priority &amp; Watched Focus:</strong> Tracks Sleeper and public ESPN Fantasy matchups with sport-aware 1-line boxscores, name+team rookie fallback matching, custom league ordering, and 1-click <strong>Focus</strong> on the active stream.</li>
-                <li><strong><code>0s</code> / <code>20s</code> / <code>35s</code> Spoiler Delay &amp; Cookieless Privacy:</strong> Buffered scoreboards, 6 1-click Fantasy/Markets Companion Tiles, cookieless ephemeral requests, and zero trade execution or wagering anywhere in the app.</li>
+                <li><strong>Starter vs. Bench (<code>BN</code>), <code>#1–#4</code> Priority &amp; <code>0s/20s/35s</code> Spoiler Delay:</strong> Tracks Sleeper and public ESPN Fantasy matchups with sport-aware 1-line boxscores, custom league ordering, buffered scoreboards, cookieless ephemeral requests, and zero trade execution or wagering anywhere in the app.</li>
               </ul>
             </div>
             <div class="showcase-media">
@@ -228,17 +229,17 @@
 
           <article class="showcase showcase--reverse" id="automation">
             <div class="showcase-copy">
-              <span class="section-label">One-Shot Plugins, Backup &amp; AI · <a href="changelog.html#v1-7-0">Updated in v1.7.0</a></span>
-              <h3>1-Click Stream Deck, Raycast, <code>.glassgrid</code> Sync &amp; 45 MCP Tools.</h3>
+              <span class="section-label">One-Shot Plugins, Backup &amp; AI · <a href="changelog.html#v1-8-0">Updated in v1.8.0</a></span>
+              <h3>1-Click Stream Deck, Raycast, <code>.glassgrid</code> Sync &amp; 50 MCP Tools.</h3>
               <p>Install hardware plugins, Raycast Script Commands, the <code>glassgrid</code> CLI symlink, or every detected AI assistant in a single click inside <strong>Settings &rarr; AI &amp; Automation</strong>—plus zero-secret <code>.glassgrid</code> Multi-Mac Backup &amp; Sync in <strong>Settings &rarr; Account &amp; Data</strong>.</p>
               <ul class="feature-bullets">
-                <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
-                <li><strong>Connect All Detected AI Clients &amp; 45 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 45 MCP tools (adding <code>set_multiview_audio_ducking</code>, <code>export_sync_bundle</code>, and <code>flip_last_stream</code>), 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys.</li>
-                <li><strong>Zero-Secret <code>.glassgrid</code> Multi-Mac Sync &amp; Zero-Trust Local Security:</strong> Export or Merge/Replace workspaces, presets, bookmarks, pins, folders, enabled services, and display/playback preferences with zero cookies or tokens—paired with owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
+                <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (<code>v1.8.0.0</code>, 10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
+                <li><strong>Connect All Detected AI Clients &amp; 50 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 50 MCP tools (adding <code>list_profiles</code>, <code>open_window_with_profile</code>, <code>list_game_reminders</code>, <code>set_game_reminder</code>, and <code>toggle_live_chat</code>), 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys.</li>
+                <li><strong>Zero-Secret <code>.glassgrid</code> Multi-Mac Sync &amp; Zero-Trust Local Security:</strong> Export or Merge/Replace workspaces, profile metadata, presets, bookmarks, pins, folders, enabled services, and display/playback preferences with zero cookies or tokens—paired with owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
               </ul>
               <div class="showcase-actions">
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.7.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.7.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.8.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.8.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
                 <a class="btn btn-glass btn-sm" href="guide.html#one-shot-downloads">Setup Guide &amp; SHA-256 &rarr;</a>
               </div>
             </div>
@@ -254,7 +255,7 @@
                     decoding="async">
                 </div>
                 <div class="pedestal-caption" aria-hidden="true">
-                  <span class="pedestal-pill">45 MCP Tools</span>
+                  <span class="pedestal-pill">50 MCP Tools</span>
                   <span class="pedestal-pill">.glassgrid Sync</span>
                   <span class="pedestal-pill">Off by Default</span>
                 </div>
@@ -335,9 +336,9 @@
 
         <div class="bento-grid">
           <div class="glass-card">
-            <span class="bento-badge">11.6 MB DMG</span>
+            <span class="bento-badge">12.0 MB DMG</span>
             <h3>Zero Electron Overhead</h3>
-            <p>Compiled natively in Swift 6 (~11.6 MB notarized DMG with bundled Inter v4.1 font &amp; Sparkle 2) using SwiftUI, AppKit, and Apple WebKit—without bundling Chromium.</p>
+            <p>Compiled natively in Swift 6 (~12.0 MB notarized DMG with bundled Inter v4.1 font &amp; Sparkle 2) using SwiftUI, AppKit, and Apple WebKit—without bundling Chromium.</p>
           </div>
 
           <div class="glass-card">
@@ -361,7 +362,7 @@
           <div class="glass-card">
             <span class="bento-badge">Keyboard-First</span>
             <h3>Native Mac Shortcuts</h3>
-            <p>First-class shortcuts throughout: <kbd>⌘K</kbd> Command Palette, <kbd>⌘J</kbd> Last Stream Flip, <kbd>⌘⇧J</kbd> Channel-Surf, <kbd>⌘⌥\</kbd> Compact Header, <kbd>⌘⇧G</kbd> Multiview, <kbd>⌘⌥Z</kbd> Solo Tile, <kbd>⌘⇧M</kbd> Floating Grid, <kbd>⌘⇧B</kbd> Clean-Box, <kbd>⌘⌥B</kbd> Ticker, <kbd>⌘⌥I</kbd> Companion Drawer, and <kbd>⌘N</kbd> New Window.</p>
+            <p>First-class shortcuts throughout: <kbd>⌘K</kbd> Command Palette, <kbd>⌘J</kbd> Last Stream Flip, <kbd>⌘⇧J</kbd> Channel-Surf, <kbd>⌘⌥\</kbd> Compact Header, <kbd>⌘⇧G</kbd> Multiview, <kbd>⌘⌥Z</kbd> Solo Tile, <kbd>⌘⇧M</kbd> Floating Grid, <kbd>⌘⇧B</kbd> Clean-Box, <kbd>⌘⌥B</kbd> Ticker, <kbd>⌘⌥I</kbd> Companion Drawer, <kbd>⌘⌥U</kbd> Live Chat, and <kbd>⌘N</kbd> New Window.</p>
           </div>
 
           <div class="glass-card">
@@ -383,35 +384,35 @@
 
         <div class="pricing-grid">
           <div class="pricing-card pricing-card--featured">
-            <span class="pricing-kicker">Recommended · Instant Install (v1.7.0)</span>
+            <span class="pricing-kicker">Recommended · Instant Install (v1.8.0)</span>
             <h3>Notarized macOS Installer</h3>
             <div class="price-row">
               <span class="price-amount">$12</span>
               <span class="price-note">one-time · free v1.x updates</span>
             </div>
-            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.7.0 (Build 13)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
+            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.8.0 (Build 14)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
             <ul class="pricing-list">
-              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (11,597,971 bytes)</li>
+              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (11,994,233 bytes)</li>
               <li>Zero Xcode or command-line setup required</li>
               <li>Sparkle 2 EdDSA-verified automatic updates</li>
-              <li>Includes 5%–60% Watch-Along Ducking, <code>.glassgrid</code> Multi-Mac Sync, ⌘J Last Stream Flip, Multi-Display Workspaces, Smart Sports Audio, 1-Click Plugins &amp; Live Pulse</li>
+              <li>Includes Multi-Account Profiles, Game-Start Auto-Tune &amp; Local Reminders, Companion Live Chat (⌘⌥U), 5%–60% Watch-Along Ducking, <code>.glassgrid</code> Sync, ⌘J Flip, Multi-Display Workspaces, 1-Click Plugins &amp; Live Pulse</li>
               <li>Directly supports independent macOS development</li>
             </ul>
             <a class="btn btn-primary" href="https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb" target="_blank" rel="noopener noreferrer">Download for macOS — $12</a>
           </div>
 
           <div class="pricing-card pricing-card--muted">
-            <span class="pricing-kicker">Open Source · MIT License (v1.7.0 on main)</span>
+            <span class="pricing-kicker">Open Source · MIT License (v1.8.0 on main)</span>
             <h3>Build from Source</h3>
             <div class="price-row">
               <span class="price-amount">$0</span>
               <span class="price-note">forever · full Swift 6 repo</span>
             </div>
-            <p class="pricing-desc">Includes the complete <strong>v1.7.0</strong> codebase on <code>main</code> today—clone or install via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>).</p>
+            <p class="pricing-desc">Includes the complete <strong>v1.8.0</strong> codebase on <code>main</code> today—clone or install sandbox-clean offline via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>, zero <code>node</code> required).</p>
             <ul class="pricing-list">
               <li>100% identical feature set—zero locked pro tiers</li>
-              <li>Clean SwiftPM, <code>./scripts/bundle.sh</code> &amp; Homebrew tap</li>
-              <li>186 Swift tests + 14 Stream Deck plugin tests</li>
+              <li>Clean SwiftPM, <code>./scripts/bundle.sh</code> &amp; offline Homebrew tap (Sparkle 2.10.1)</li>
+              <li>196 Swift tests + 14 Stream Deck plugin tests</li>
               <li>MIT licensed for personal hacking and contributions</li>
             </ul>
             <a class="btn btn-glass" href="https://github.com/ZacharyZell/glassgrid-you" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
@@ -449,14 +450,14 @@
           <details class="faq-item">
             <summary>How does Live Pulse work for live scores, fantasy leagues, and prediction markets?</summary>
             <div class="faq-answer">
-              <p><strong>Live Pulse</strong> (expanded in <strong>v1.5.0</strong>) keeps all sports scoreboards, fantasy, and market polling strictly <strong>disabled by default</strong>—while the Companion Drawer&rsquo;s <strong>Notes</strong> tab works standalone for auto-scrolling transcripts, bookmarks, and Obsidian Markdown export with zero sports requests. When Live Pulse is enabled in <strong>Settings &rarr; Live Pulse</strong> or toggled via <kbd>⌘⌥B</kbd> / <kbd>⌘⌥I</kbd>, it passively matches active sports streams locally in memory across NFL, NBA, MLB, NHL, and opt-in <strong>NCAAF, NCAAB, MLS, EPL, and F1</strong> with <strong>Win-Probability sparklines</strong>, <strong>Key Plays</strong> Play-by-Play filtering, <strong>Sleeper</strong> &amp; public <strong>ESPN Fantasy</strong> matchups, optional <strong>DVR Score Mask</strong>, configurable <code>0s</code>/<code>20s</code>/<code>35s</code> <strong>Spoiler Delay</strong>, tabbed live chat, and strictly read-only <strong>Kalshi</strong> &amp; <strong>Polymarket</strong> odds. See our <a href="terms.html">Terms &amp; Disclaimers</a>.</p>
+              <p><strong>Live Pulse</strong> keeps all sports scoreboards, fantasy, and market polling strictly <strong>disabled by default</strong>—while the Companion Drawer&rsquo;s <strong>Notes</strong> tab and standalone <strong>Live Chat Pop-Out (<kbd>⌘⌥U</kbd>)</strong> work standalone with zero sports requests. When Live Pulse is enabled in <strong>Settings &rarr; Live Pulse</strong> or toggled via <kbd>⌘⌥B</kbd> / <kbd>⌘⌥I</kbd>, it passively matches active sports streams locally in memory across NFL, NBA, MLB, NHL, and opt-in <strong>NCAAF, NCAAB, MLS, EPL, and F1</strong> with <strong>Game-Start Auto-Tune &amp; Local Reminders</strong> (strictly offline on-device <code>UNUserNotificationCenter</code> alerts), <strong>Win-Probability sparklines</strong>, <strong>Key Plays</strong> Play-by-Play filtering, <strong>Sleeper</strong> &amp; public <strong>ESPN Fantasy</strong> matchups, optional <strong>DVR Score Mask</strong>, configurable <code>0s</code>/<code>20s</code>/<code>35s</code> <strong>Spoiler Delay</strong>, and strictly read-only <strong>Kalshi</strong> &amp; <strong>Polymarket</strong> odds. See our <a href="terms.html">Terms &amp; Disclaimers</a>.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>How does AI Agent, MCP, and Siri automation work—and is it private?</summary>
             <div class="faq-answer">
-              <p>All AI, MCP, CLI, URL trigger, and Siri features are strictly opt-in and <strong>disabled by default</strong>. When enabled in <strong>Settings &rarr; AI &amp; Automation</strong>, the bundled <code>glassgrid</code> CLI &amp; stdio MCP server (45 tools including Watch-Along Audio Ducking, zero-secret <code>.glassgrid</code> backup export, Last Stream Flip, Multi-Display Workspaces, Smart Audio Auto-Focus, Watch-Party Sync Links, A-B Loop, Aspect Fill, Frame Step, Watch Queue, Video Notes, on-demand transcripts, bookmarks, Multiview Sync All, and Ghost Mode) lets Claude Desktop, Claude Code, Gemini CLI, Antigravity, Raycast, Elgato Stream Deck, or Grok CLI operate GlassGrid You over an owner-only local UNIX socket or loopback Bearer HTTP endpoint (never transmitting cookies, passwords, or arbitrary JS), alongside 14 native Siri / Shortcuts App Intents.</p>
+              <p>All AI, MCP, CLI, URL trigger, and Siri features are strictly opt-in and <strong>disabled by default</strong>. When enabled in <strong>Settings &rarr; AI &amp; Automation</strong>, the bundled <code>glassgrid</code> CLI &amp; stdio MCP server (50 tools including Multi-Account Profiles <code>list_profiles</code> / <code>open_window_with_profile</code>, Game Reminders <code>list_game_reminders</code> / <code>set_game_reminder</code>, Live Chat <code>toggle_live_chat</code>, Watch-Along Audio Ducking, zero-secret <code>.glassgrid</code> backup export, Last Stream Flip, Multi-Display Workspaces, Smart Audio Auto-Focus, Watch-Party Sync Links, A-B Loop, Aspect Fill, Frame Step, Watch Queue, Video Notes, on-demand transcripts, bookmarks, Multiview Sync All, and Ghost Mode) lets Claude Desktop, Claude Code, Gemini CLI, Antigravity, Raycast, Elgato Stream Deck, or Grok CLI operate GlassGrid You over an owner-only local UNIX socket or loopback Bearer HTTP endpoint (never transmitting cookies, passwords, or arbitrary JS), alongside 14 native Siri / Shortcuts App Intents.</p>
             </div>
           </details>
 

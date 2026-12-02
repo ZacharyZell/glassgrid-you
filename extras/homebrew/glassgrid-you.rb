@@ -1,22 +1,33 @@
 class GlassgridYou < Formula
   desc "Native macOS Multiview client for YouTube, YouTube TV & 18 streaming services"
   homepage "https://glassgridyou.com"
-  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz"
-  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.7.0.tar.gz | shasum -a 256` after pushing tag v1.7.0
-  sha256 "2733df4bd8477adbaf4538177bcdd8cacf893b63eb55028b2dafc9c60dcab1a5"
+  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz"
+  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz | shasum -a 256` after pushing tag v1.8.0
+  sha256 "UPDATE_WITH_GITHUB_V1_8_0_TARBALL_SHA256_AFTER_TAG_PUSH"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
 
   depends_on macos: :sonoma
   depends_on xcode: ["16.0", :build]
-  depends_on "node" => :build
+
+  resource "sparkle" do
+    url "https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-for-Swift-Package-Manager.zip"
+    sha256 "4c2e48a3e50ebcc2c88a58a4c7264a1a99c3c31857ce754357afb9cdb323022a"
+  end
 
   def install
+    # Stage Sparkle.xcframework locally inside buildpath so SwiftPM builds offline inside Homebrew's sandbox.
+    resource("sparkle").stage(buildpath/"Vendor/Sparkle")
+    # Remove pinned remote Sparkle Package.resolved so SwiftPM uses local BinaryTarget offline.
+    rm_f buildpath/"Package.resolved"
+
     # Build GlassGrid You.app + glassgrid CLI from source using the repo bundler.
     # SKIP_INSTALL=1 outputs to build/GlassGrid You.app instead of writing directly to /Applications.
     ENV["APP_VERSION"] = version.to_s
-    ENV["APP_BUILD"] = "13"
+    ENV["APP_BUILD"] = "14"
     ENV["SKIP_INSTALL"] = "1"
+    ENV["SKIP_BUNDLED_PLUGINS"] = "1"
+    ENV["GLASSGRID_SPARKLE_LOCAL_PATH"] = "Vendor/Sparkle/Sparkle.xcframework"
     ENV["CODESIGN_IDENTITY"] = "-"
 
     system "bash", "./scripts/bundle.sh"

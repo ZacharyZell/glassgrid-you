@@ -6,6 +6,28 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.8.0</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-8-0</sparkle:releaseNotesLink>
+      <pubDate>Wed, 02 Dec 2026 20:01:42 +0000</pubDate>
+      <sparkle:version>14</sparkle:version>
+      <sparkle:shortVersionString>1.8.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.8.0</h2>
+        <ul>
+          <li><strong>Multi-Account Streaming Profiles (<code>WKWebsiteDataStore(forIdentifier:)</code>):</strong> Run up to 8 isolated streaming profiles (e.g. Personal, Sports, Work) with custom SF Symbols and accent colors—switching in-place or launching separate windows with isolated logins, workspace bindings, and metadata-only <code>.glassgrid</code> sync.</li>
+          <li><strong>Game-Start Auto-Tune &amp; Local Reminders (<code>UNUserNotificationCenter</code>):</strong> Schedule up to 24 pregame local alerts or automatic stream tuning (<code>0&ndash;1800s</code> lead time) straight from Live Pulse, CLI, or MCP—with fullscreen-safe HUD fallback and strictly offline on-device notifications.</li>
+          <li><strong>Companion Live Chat Pop-Out (<code>&#8984;&#8997;U</code>) for YouTube &amp; Twitch:</strong> Open a standalone, resizable (<code>280&ndash;520pt</code>) Liquid Glass chat drawer alongside any YouTube live stream or Twitch channel using your active profile&rsquo;s <code>WKWebsiteDataStore</code> with zero user-script injection.</li>
+          <li><strong>50 Local MCP Tools, Sandbox-Clean Homebrew &amp; 196 Swift Tests:</strong> Adds <code>list_profiles</code>, <code>open_window_with_profile</code>, <code>list_game_reminders</code>, <code>set_game_reminder</code>, and <code>toggle_live_chat</code> (<code>45 &rarr; 50</code>), sandbox-clean offline Homebrew formula (embedding Sparkle <code>2.10.1</code> with zero <code>node</code> or <code>HOMEBREW_NO_SANDBOX=1</code>), Stream Deck <code>v1.8.0.0</code>, and 196 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.8.0.dmg"
+        sparkle:edSignature="ke3XQ6LkoqfhP370G1AYQW3YDtB8Xta3KyM50GxQJehttlic/VESuqiaUViaVvYsusuqZbfXtrgfIn2V/WlnCg=="
+        length="11994233"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.7.0</title>
       <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-7-0</sparkle:releaseNotesLink>
       <pubDate>Tue, 01 Dec 2026 16:34:18 +0000</pubDate>

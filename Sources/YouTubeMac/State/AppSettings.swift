@@ -97,6 +97,9 @@ public final class AppSettings {
         static let savedWorkspaces = "ytmac.savedWorkspaces"
         static let smartAudioFocusEnabled = "ytmac.smartAudioFocusEnabled"
         static let channelSurfHistory = "ytmac.channelSurfHistory"
+        static let streamingProfiles = "ytmac.streamingProfiles"
+        static let gameReminders = "ytmac.gameReminders"
+        static let liveChatDrawerWidth = "ytmac.liveChatDrawerWidth"
     }
 
     @ObservationIgnored
@@ -164,6 +167,12 @@ public final class AppSettings {
 
     @ObservationIgnored
     var onCompactHeaderModeDidChange: ((Bool) -> Void)?
+
+    @ObservationIgnored
+    var onGameRemindersDidChange: (() -> Void)?
+
+    @ObservationIgnored
+    var onStreamingProfilesDidChange: (() -> Void)?
 
     public var hideShorts: Bool {
         didSet {
@@ -882,6 +891,48 @@ public final class AppSettings {
         }
     }
 
+    public var streamingProfiles: [StreamingProfile] {
+        didSet {
+            let normalized = StreamingProfileCatalog.normalize(streamingProfiles)
+            if streamingProfiles != normalized {
+                streamingProfiles = normalized
+                return
+            }
+            guard streamingProfiles != oldValue else { return }
+            saveStreamingProfiles()
+            onStreamingProfilesDidChange?()
+        }
+    }
+
+    public var gameReminders: [GameReminder] {
+        didSet {
+            let bounded = Array(gameReminders.prefix(GameReminderStoreCodec.maxReminders))
+            if gameReminders != bounded {
+                gameReminders = bounded
+                return
+            }
+            guard gameReminders != oldValue else { return }
+            saveGameReminders()
+            onGameRemindersDidChange?()
+        }
+    }
+
+    public var liveChatDrawerWidth: Double {
+        didSet {
+            let clamped = Double(
+                LiveChatLayout.clampWidth(
+                    liveChatDrawerWidth.isFinite ? CGFloat(liveChatDrawerWidth) : LiveChatLayout.defaultWidth
+                )
+            )
+            if abs(liveChatDrawerWidth - clamped) >= 0.01 {
+                liveChatDrawerWidth = clamped
+                return
+            }
+            guard abs(liveChatDrawerWidth - oldValue) >= 0.01 else { return }
+            defaults.set(liveChatDrawerWidth, forKey: Keys.liveChatDrawerWidth)
+        }
+    }
+
     public var channelInboxHideWatched: Bool {
         didSet {
             guard channelInboxHideWatched != oldValue else { return }
@@ -1314,6 +1365,25 @@ public final class AppSettings {
         } else {
             self.channelSurfHistory = []
         }
+
+        if let data = defaults.data(forKey: Keys.streamingProfiles) {
+            self.streamingProfiles = StreamingProfileCatalog.decode(from: data)
+        } else {
+            self.streamingProfiles = [StreamingProfileCatalog.defaultProfile]
+        }
+
+        if let data = defaults.data(forKey: Keys.gameReminders) {
+            self.gameReminders = GameReminderStoreCodec.decode(from: data)
+        } else {
+            self.gameReminders = []
+        }
+
+        if let savedChatWidth = defaults.object(forKey: Keys.liveChatDrawerWidth) as? Double,
+           savedChatWidth.isFinite {
+            self.liveChatDrawerWidth = Double(LiveChatLayout.clampWidth(CGFloat(savedChatWidth)))
+        } else {
+            self.liveChatDrawerWidth = Double(LiveChatLayout.defaultWidth)
+        }
     }
 
     public var preferredColorScheme: ColorScheme? {
@@ -1552,6 +1622,22 @@ public final class AppSettings {
     private func saveChannelSurfHistory() {
         if let data = try? JSONEncoder().encode(channelSurfHistory) {
             defaults.set(data, forKey: Keys.channelSurfHistory)
+        }
+    }
+
+    private func saveStreamingProfiles() {
+        if let data = StreamingProfileCatalog.encode(streamingProfiles) {
+            defaults.set(data, forKey: Keys.streamingProfiles)
+        }
+    }
+
+    private func saveGameReminders() {
+        if gameReminders.isEmpty {
+            if defaults.object(forKey: Keys.gameReminders) != nil {
+                defaults.removeObject(forKey: Keys.gameReminders)
+            }
+        } else if let data = GameReminderStoreCodec.encode(gameReminders) {
+            defaults.set(data, forKey: Keys.gameReminders)
         }
     }
 

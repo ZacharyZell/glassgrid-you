@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.glassgridyou.streamdeck",
   "Name": "GlassGrid You",
-  "Version": "1.7.0.0",
+  "Version": "1.8.0.0",
   "Author": "GlassGrid You",
   "Description": "Control playback, Mini-Player, Ghost Mode, Multiview grid, A-B Loop, bookmarks, and Stream Deck+ dials in GlassGrid You over local Streamable HTTP MCP.",
   "Category": "GlassGrid You",

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.7.0</strong>, Build 13).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.8.0</strong>, Build 14).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-7-0">
+          <a class="release-jump-pill" href="#v1-8-0">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.8.0</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-7-0">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.7.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-6-0">
@@ -162,11 +166,64 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-7-0">
+        <article class="release-card release-card--latest" id="v1-8-0">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.8.0</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 14</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-02">Dec 2, 2026</time>
+              <span>DMG: 11,994,233 bytes</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.7.0...v1.8.0" target="_blank" rel="noopener noreferrer">Diff v1.7.0 &rarr; v1.8.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.7.0 (Build 13):</strong> Introduces <strong>Multi-Account Streaming Profiles</strong> backed by isolated <code>WKWebsiteDataStore(forIdentifier:)</code> containers, <strong>Game-Start Auto-Tune &amp; Local Reminders</strong> via <code>UNUserNotificationCenter</code>, and a standalone <strong>Companion Live Chat Pop-Out (<kbd>&#8984;&#8997;U</kbd>)</strong> for YouTube &amp; Twitch—while expanding local MCP automation to <strong>50 tools</strong>, making the Homebrew formula <strong>100% sandbox-clean offline</strong> (zero <code>HOMEBREW_NO_SANDBOX=1</code> and zero <code>node</code>), publishing Store Asset Packs, and expanding the automated suite to <strong>196 Swift tests + 14 Stream Deck tests</strong>.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">+Multi-Account Profiles</span>
+              <span class="delta-pill">+Game-Start Auto-Tune</span>
+              <span class="delta-pill">+Live Chat Pop-Out (&#8984;&#8997;U)</span>
+              <span class="delta-pill">+Sandbox-Clean Homebrew</span>
+              <span class="delta-pill">45 &rarr; 50 MCP Tools</span>
+              <span class="delta-pill">186 &rarr; 196 Swift Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--added">Added</span>
+              <ul class="diff-list">
+                <li><strong>Multi-Account Streaming Profiles (<code>StreamingProfileCatalog</code> &amp; <code>WKWebsiteDataStore(forIdentifier:)</code>):</strong> Create up to <code>8</code> isolated streaming profiles (custom SF Symbol, <code>8</code> accent colors, and sanitized names up to <code>40</code> chars) in <strong>Settings &rarr; Account &amp; Data</strong>. The built-in <strong>Default</strong> profile maps to <code>WKWebsiteDataStore.default()</code> while custom profiles map to isolated <code>WKWebsiteDataStore(forIdentifier:)</code> containers—switchable in-place or launched in dedicated windows from the Sidebar profile pill, <strong>File / Window</strong> menus, <kbd>&#8984;K</kbd>, CLI, or MCP, with per-window <code>profileID</code> persistence in Multi-Display Workspaces and metadata-only <code>.glassgrid</code> sync.</li>
+                <li><strong>Game-Start Auto-Tune &amp; Local Reminders (<code>GameReminder</code> &amp; <code>UNUserNotificationCenter</code>):</strong> Schedule up to <code>24</code> pregame local alerts (<code>notify_only</code>) or automatic stream-launch rules (<code>auto_tune</code>, <code>0&ndash;1800s</code> lead time) directly from Live Pulse game rows, <strong>Settings &rarr; Live Pulse</strong>, <kbd>&#8984;K</kbd>, CLI, or MCP. Evaluates on a local 15-second timer and Live Pulse refreshes, delivers strictly offline on-device macOS notifications, and respects active fullscreen playback with a non-disruptive HUD fallback.</li>
+                <li><strong>Companion Live Chat Pop-Out (<kbd>&#8984;&#8997;U</kbd>) for YouTube &amp; Twitch (<code>LiveChatDrawerView</code> &amp; <code>LiveChatURLBuilder</code>):</strong> Toggle a standalone, resizable (<code>280&ndash;520pt</code>, preserving at least <code>480pt</code> of video width) Liquid Glass drawer from the <strong>View</strong> menu (<kbd>&#8984;&#8997;U</kbd>), toolbar, CLI (<code>glassgrid chat</code>), or MCP (<code>toggle_live_chat</code>) to load <code>youtube.com/live_chat?is_popout=1</code> or <code>twitch.tv/popout/&lt;channel&gt;/chat</code> in dark or light mode using your active window&rsquo;s <code>StreamingProfile</code> session.</li>
+                <li><strong>5 New Local MCP Tools (<code>45 &rarr; 50</code>), CLI Subcommands &amp; URL Actions:</strong> Added <code>list_profiles</code>, <code>open_window_with_profile</code>, <code>list_game_reminders</code>, <code>set_game_reminder</code>, and <code>toggle_live_chat</code> alongside CLI <code>glassgrid profile &lt;list|open&gt;</code>, <code>glassgrid livepulse remind &lt;list|set|remove|clear&gt;</code>, and <code>glassgrid chat [on|off|toggle]</code>, plus <code>profile</code>, <code>game-reminder</code>, and <code>live-chat</code> URL scheme actions.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>Sandbox-Clean Offline Homebrew Tap (Zero <code>HOMEBREW_NO_SANDBOX=1</code> &amp; Zero <code>node</code>):</strong> Updated <code>extras/homebrew/glassgrid-you.rb</code> to embed Sparkle <code>2.10.1</code> as a pre-fetched Homebrew binary <code>resource</code> wired via <code>GLASSGRID_SPARKLE_LOCAL_PATH</code> and skip Node plugin rebuilding (<code>SKIP_BUNDLED_PLUGINS=1</code>), so <code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code> compiles cleanly inside Homebrew&rsquo;s default offline sandbox with Xcode 16+ only.</li>
+                <li><strong>Stream Deck Plugin <code>v1.8.0.0</code>, Raycast Pack, Store Asset Packs &amp; Expanded Test Suite (<code>186 &rarr; 196</code> Swift Tests + <code>14</code> Stream Deck Tests):</strong> Published <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.8.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.8.0.streamDeckPlugin</code></a> (<code>376,699</code> bytes, SHA-256 <code>3acbf2decbaa830351db7b945d0b2d1c2a78401b77e5316c3736133d83bdd494</code>) and <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.8.0.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.8.0.zip</code></a> (<code>12,572</code> bytes, SHA-256 <code>5425671f2a0401b376305614d80ef2932cf0c7b30657e839036d23c17ff2333e</code>), generated verified Raycast Store (<code>extras/raycast-extension/metadata/</code>) and Elgato Marketplace (<code>extras/streamdeck-plugin/marketplace-assets/</code>) screenshot packs, and expanded <code>Tests/YouTubeMacCoreTests/</code> with <code>V180FeaturesTests</code> to <strong>196 Swift tests</strong> (<code>111</code> XCTest + <code>85</code> Swift Testing across 15 suites) + <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Isolated Profile UUID Guards, Zero-Script Pop-Out Chat &amp; Local-Only Notifications:</strong> <code>StreamingProfileCatalog</code> rejects or coerces all-zero UUIDs (preventing <code>WKWebsiteDataStore(forIdentifier:)</code> ObjC exceptions) and strictly excludes cookies, tokens, and credentials from <code>list_profiles</code> and <code>.glassgrid</code> bundles; <code>LiveChatPopoutWebView</code> injects zero user scripts, creates zero DOM observers or WebAudio contexts, and enforces <code>LiveChatURLBuilder.isAllowedChatNavigationURL</code> on every navigation; Auto-Tune target URLs pass <code>AgentSecurity.validateURL</code> and pause cleanly during fullscreen; and Game Reminders run 100% locally via <code>UNUserNotificationCenter</code> with zero remote push servers.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-7-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.7.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 13</span>
+              <span class="release-status release-status--signed">Signed .dmg · Sparkle Build 13</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-12-01">Dec 1, 2026</time>

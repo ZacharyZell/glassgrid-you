@@ -250,6 +250,11 @@ struct MainWindowView: View {
                     .background(AppleTheme.canvasColor)
 
                     let effectiveDrawerWidth = controller.effectiveLivePulseDrawerWidth()
+                    let effectiveChatDrawerWidth = LiveChatLayout.effectiveWidth(
+                        requested: CGFloat(controller.settings.liveChatDrawerWidth),
+                        windowWidth: controller.windowContentWidth,
+                        isSidebarVisible: controller.isSidebarVisible
+                    )
                     if controller.isLivePulseDrawerVisible,
                        effectiveDrawerWidth >= LivePulseLayout.drawerMinWidth,
                        let livePulseStore = controller.livePulseStore {
@@ -271,6 +276,30 @@ struct MainWindowView: View {
                             isFrozen: controller.hasLiveFullscreenTab
                         )
                         .frame(width: effectiveDrawerWidth)
+                        .opacity(shouldDimCinemaChrome && !isDrawerHovered ? 0.42 : 1.0)
+                        .animation(.easeInOut(duration: 0.22), value: shouldDimCinemaChrome && !isDrawerHovered)
+                        .onHover { isDrawerHovered = $0 }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    } else if controller.isLiveChatDrawerVisible,
+                              !controller.hasLiveFullscreenTab,
+                              effectiveChatDrawerWidth >= LiveChatLayout.minWidth {
+                        CompanionDrawerDividerNSView(
+                            currentWidth: effectiveChatDrawerWidth,
+                            isFrozen: controller.hasLiveFullscreenTab,
+                            onDragWidthChanged: { newWidth in
+                                controller.settings.liveChatDrawerWidth = Double(LiveChatLayout.clampWidth(newWidth))
+                            },
+                            onDoubleClickReset: {
+                                controller.settings.liveChatDrawerWidth = Double(LiveChatLayout.defaultWidth)
+                            }
+                        )
+                        .frame(width: LiveChatLayout.dividerWidth)
+
+                        LiveChatDrawerView(
+                            controller: controller,
+                            isFrozen: controller.hasLiveFullscreenTab
+                        )
+                        .frame(width: effectiveChatDrawerWidth)
                         .opacity(shouldDimCinemaChrome && !isDrawerHovered ? 0.42 : 1.0)
                         .animation(.easeInOut(duration: 0.22), value: shouldDimCinemaChrome && !isDrawerHovered)
                         .onHover { isDrawerHovered = $0 }
@@ -545,6 +574,17 @@ struct MainWindowView: View {
                                         onDismiss: { controller.isAirPlayPopoverPresented = false }
                                     )
                                     .environment(\.font, AppFont.body)
+                                }
+                            }
+
+                            if !foldSecondaryControls {
+                                AppleIconButton(
+                                    systemImage: controller.isLiveChatDrawerVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right",
+                                    isActive: controller.isLiveChatDrawerVisible,
+                                    isDisabled: controller.hasLiveFullscreenTab,
+                                    helpText: "Toggle Live Chat (⌘⌥U)"
+                                ) {
+                                    controller.toggleLiveChatDrawer()
                                 }
                             }
 
@@ -1348,6 +1388,16 @@ struct MainWindowView: View {
                 Label(
                     controller.isLivePulseDrawerVisible ? "Hide Live Pulse Drawer" : "Show Live Pulse Drawer",
                     systemImage: controller.isLivePulseDrawerVisible ? "sportscourt.fill" : "sportscourt"
+                )
+            }
+            .disabled(controller.hasLiveFullscreenTab)
+
+            Button {
+                controller.toggleLiveChatDrawer()
+            } label: {
+                Label(
+                    controller.isLiveChatDrawerVisible ? "Hide Live Chat" : "Show Live Chat",
+                    systemImage: controller.isLiveChatDrawerVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
                 )
             }
             .disabled(controller.hasLiveFullscreenTab)

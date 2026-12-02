@@ -24,3 +24,6 @@ DerivedData/
 .env
 .env.local
 scratch/
+
+# Local vendored dependencies (e.g. offline Homebrew Sparkle staging)
+Vendor/

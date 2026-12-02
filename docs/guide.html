@@ -19,7 +19,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="54-Second Visual Demo — GlassGrid You for macOS">
-  <meta name="twitter:description" content="Visual before-and-after demo of GlassGrid You v1.7.0: multi-service sign-in, 4-service multiview, Watch-Along Mix, .glassgrid Sync, Channel-Surf, and spoiler shield.">
+  <meta name="twitter:description" content="Visual before-and-after demo of GlassGrid You v1.8.0: multi-service sign-in, Multi-Account Profiles, 4-service multiview, Game-Start Auto-Tune, Companion Live Chat (⌘⌥U), and spoiler shield.">
   <meta name="twitter:image" content="https://glassgridyou.com/screenshots/walkthrough-poster.png">
 
   <link rel="stylesheet" href="styles.css">
@@ -122,20 +122,20 @@
       <section class="guide-cards-grid" aria-label="Step-by-step feature recipes">
         <article id="ch01" class="guide-card">
           <div class="guide-card-meta">
-            <span class="section-label" style="margin:0;">Chapter 01 · Workspace &amp; Surf</span>
+            <span class="section-label" style="margin:0;">Chapter 01 · Workspace, Profiles &amp; Surf</span>
             <span class="guide-ts-pill">0:04 – 0:14</span>
           </div>
-          <h2>Liquid Glass, ⌘K Palette &amp; Quick Channel-Surf (⌘J / ⌘⇧J)</h2>
-          <p>Switch Day and Night Liquid Glass without reloading, collapse into a 52pt Compact Header, jump anywhere with <kbd>⌘K</kbd>, or bounce between your last two streams across all 18 services with <kbd>⌘J</kbd> and <kbd>⌘⇧J</kbd>.</p>
+          <h2>Multi-Account Profiles, Liquid Glass &amp; Quick Channel-Surf (⌘J / ⌘⇧J)</h2>
+          <p>Run up to <code>8</code> isolated Streaming Profiles (<code>WKWebsiteDataStore(forIdentifier:)</code>), toggle Day and Night Liquid Glass without reloading, jump anywhere with <kbd>⌘K</kbd>, or bounce between your last two streams across all 18 services with <kbd>⌘J</kbd> and <kbd>⌘⇧J</kbd>.</p>
           <div class="guide-keys">
-            <kbd>⌘⇧L</kbd><kbd>⌘K</kbd><kbd>⌘J</kbd><kbd>⌘⇧J</kbd>
+            <kbd>8 Profiles</kbd><kbd>⌘K</kbd><kbd>⌘J</kbd><kbd>⌘⇧J</kbd>
           </div>
           <details class="guide-try-it">
             <summary>Try it on your Mac — Step-by-step recipe</summary>
             <ol>
+              <li>Create isolated profiles (e.g. Personal, Sports, Work) in <strong>Settings (<kbd>⌘,</kbd>) &rarr; Account &amp; Data</strong>, then switch or open an isolated window from the Sidebar profile pill, <kbd>⌘K</kbd>, or <code>glassgrid profile open "Sports"</code>.</li>
               <li>Press <kbd>⌘⇧L</kbd> to toggle Night/Day Glass or <kbd>⌘⌥\</kbd> to fold chrome onto one 52pt strip.</li>
-              <li>Open streams across any of the 18 services and press <kbd>⌘J</kbd> to flip instantly to your previous stream.</li>
-              <li>Press <kbd>⌘⇧J</kbd> (or search <kbd>⌘K</kbd>) to browse up to 24 deduplicated recent streams in Quick Channel-Surf.</li>
+              <li>Open streams across any of the 18 services and press <kbd>⌘J</kbd> to flip instantly to your previous stream (or <kbd>⌘⇧J</kbd> for Quick Channel-Surf).</li>
             </ol>
           </details>
         </article>
@@ -242,19 +242,19 @@
 
         <article id="ch07" class="guide-card">
           <div class="guide-card-meta">
-            <span class="section-label" style="margin:0;">Chapter 07 · Live Pulse</span>
+            <span class="section-label" style="margin:0;">Chapter 07 · Live Pulse, Auto-Tune &amp; Chat</span>
             <span class="guide-ts-pill">0:54 – 0:58</span>
           </div>
-          <h2>Opt-In Live Pulse Sports &amp; 1-Click DVR Score Mask</h2>
-          <p>Strictly OFF by default. Enable cookieless ESPN scoreboards, Win-Probability sparklines, Key Plays &amp; Sleeper fantasy matchups, plus a global 1-click DVR Score Mask (<kbd>⌘⌥B</kbd>) across every surface.</p>
+          <h2>Game-Start Auto-Tune, Live Chat (⌘⌥U) &amp; DVR Score Mask</h2>
+          <p>Live Pulse is strictly OFF by default. Enable cookieless ESPN scoreboards, Win-Probability sparklines &amp; Sleeper fantasy, schedule up to <code>24</code> offline local Game-Start Auto-Tune reminders, pop out YouTube/Twitch Live Chat (<kbd>⌘⌥U</kbd>), and mask scores everywhere with 1-click DVR Score Shield (<kbd>⌘⌥B</kbd>).</p>
           <div class="guide-keys">
-            <kbd>⌘⌥B</kbd><kbd>DVR Mask</kbd><kbd>Scores</kbd><kbd>0s/20s/35s</kbd>
+            <kbd>⌘⌥B</kbd><kbd>Auto-Tune</kbd><kbd>⌘⌥U</kbd><kbd>0s/20s/35s</kbd>
           </div>
           <details class="guide-try-it">
             <summary>Try it on your Mac — Step-by-step recipe</summary>
             <ol>
-              <li>Enable Live Pulse in <strong>Settings &rarr; Live Pulse</strong> and pick your favorite sports leagues &amp; priority order.</li>
-              <li>Press <kbd>⌘⌥B</kbd> to toggle the compact Ticker Bar or inspect Win-Probability curves in the Drawer.</li>
+              <li>Enable Live Pulse in <strong>Settings &rarr; Live Pulse</strong> and schedule a pregame <strong>Notify at Start</strong> or <strong>Auto-Tune at Start</strong> rule (<code>0–1800s</code> lead time) on any upcoming game—or via <code>glassgrid livepulse remind set &lt;game_id&gt; --auto-tune</code>.</li>
+              <li>Press <kbd>⌘⌥U</kbd> on any YouTube live stream or Twitch channel to toggle the isolated Companion Live Chat Pop-Out drawer (<code>280–520pt</code>) bound to your active profile.</li>
               <li>Watching on tape delay? Toggle the <strong>eye.slash DVR Shield</strong> to mask scores &amp; odds everywhere at once.</li>
             </ol>
           </details>
@@ -265,17 +265,17 @@
             <span class="section-label" style="margin:0;">Chapter 08 · Ecosystem &amp; One-Shot Plugins</span>
             <span class="guide-ts-pill">Plugins &amp; Hotkeys</span>
           </div>
-          <h2>One-Click Stream Deck, Raycast, Homebrew &amp; 45 MCP Tools</h2>
-          <p>Customize 9 Carbon global hotkeys, scrub the hover-expanded Notch Island, install Stream Deck &amp; Raycast in one click, install via Homebrew tap, link <code>glassgrid</code> CLI (<code>flip</code>, <code>ducking</code>, <code>backup</code>), and wire every AI MCP client (45 tools) in one click.</p>
+          <h2>One-Click Stream Deck, Raycast, Sandbox-Clean Brew &amp; 50 MCP Tools</h2>
+          <p>Customize 9 Carbon global hotkeys, scrub the hover-expanded Notch Island, install Stream Deck &amp; Raycast in one click, install sandbox-clean offline via Homebrew tap, link <code>glassgrid</code> CLI (<code>profile</code>, <code>livepulse remind</code>, <code>chat</code>, <code>flip</code>, <code>ducking</code>, <code>backup</code>), and wire every AI MCP client (50 tools) in one click.</p>
           <div class="guide-keys">
-            <kbd>⌃⌥P</kbd><kbd>⌃⌥1–4</kbd><kbd>45 MCP</kbd><kbd>Homebrew</kbd>
+            <kbd>⌃⌥P</kbd><kbd>⌃⌥1–4</kbd><kbd>50 MCP</kbd><kbd>Homebrew</kbd>
           </div>
           <details class="guide-try-it">
             <summary>Try it on your Mac — Step-by-step recipe</summary>
             <ol>
               <li>Open <strong>Settings (<kbd>⌘,</kbd>) &rarr; AI &amp; Automation</strong> and click <strong>Install</strong> for Elgato Stream Deck, <strong>Install</strong> for Raycast Script Pack, or <strong>Link CLI</strong>.</li>
-              <li>Click <strong>Connect All Detected</strong> to configure Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI (45 tools) in one step.</li>
-              <li>Building via Homebrew? Run <code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code> (with <code>HOMEBREW_NO_SANDBOX=1</code> when SwiftPM resolves dependencies).</li>
+              <li>Click <strong>Connect All Detected</strong> to configure Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI (50 tools) in one step.</li>
+              <li>Building via Homebrew? Run <code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>—100% sandbox-clean offline with Xcode 16+ only (no <code>HOMEBREW_NO_SANDBOX=1</code> or <code>node</code> required).</li>
             </ol>
           </details>
         </article>
@@ -284,37 +284,37 @@
       <section class="guide-downloads" id="one-shot-downloads" aria-label="One-Click Downloads and Terminal Setup">
         <div class="guide-downloads-head">
           <div>
-            <span class="section-label" style="margin:0;">One-Shot Plugins, CLI &amp; Homebrew · <a href="changelog.html#v1-7-0">Updated in v1.7.0</a></span>
+            <span class="section-label" style="margin:0;">One-Shot Plugins, CLI &amp; Homebrew · <a href="changelog.html#v1-8-0">Updated in v1.8.0</a></span>
             <h2>One-Click Downloads &amp; Terminal Setup</h2>
           </div>
-          <span class="release-status release-status--signed">Included in v1.7.0 &amp; Direct R2</span>
+          <span class="release-status release-status--signed">Included in v1.8.0 &amp; Direct R2</span>
         </div>
         <p class="guide-downloads-sub">
-          Inside <strong>Settings &rarr; AI &amp; Automation</strong>, GlassGrid You <strong>v1.7.0</strong> (Build 13) bundles offline 1-click installers for Stream Deck, Raycast, AI clients, and the Terminal CLI. You can also download the standalone verified archives below or install from source via Homebrew.
+          Inside <strong>Settings &rarr; AI &amp; Automation</strong>, GlassGrid You <strong>v1.8.0</strong> (Build 14) bundles offline 1-click installers for Stream Deck, Raycast, AI clients, and the Terminal CLI. You can also download the standalone verified archives below or install sandbox-clean offline from source via Homebrew.
         </p>
 
         <div class="guide-downloads-grid">
           <div class="guide-download-box">
             <strong>Elgato Stream Deck Plugin (11 Actions &amp; Dial)</strong>
-            <p>Single-file Node 20 bundle (<code>v1.7.0.0</code>) with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> and automatic <code>401</code> token-rotation recovery.</p>
-            <span class="guide-download-meta">376,699 bytes · SHA-256: 898adb60ded7f44fc0a7432378222445e93a65026f092e5e98ab0bc38fb2a6a0</span>
+            <p>Single-file Node 20 bundle (<code>v1.8.0.0</code>) with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> and automatic <code>401</code> token-rotation recovery.</p>
+            <span class="guide-download-meta">376,699 bytes · SHA-256: 3acbf2decbaa830351db7b945d0b2d1c2a78401b77e5316c3736133d83bdd494</span>
             <div>
-              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.7.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download .streamDeckPlugin</a>
+              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.8.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download .streamDeckPlugin</a>
             </div>
           </div>
 
           <div class="guide-download-box">
             <strong>Raycast Script Commands Pack (8 Commands)</strong>
             <p>Zero-dependency shell scripts (<code>now-playing.sh</code>, <code>play-pause.sh</code>, <code>toggle-mini-player.sh</code>, <code>toggle-ghost-mode.sh</code>, <code>sync-all-streams.sh</code>, <code>search-youtube.sh</code>, <code>bookmark-timestamp.sh</code>, <code>get-transcript.sh</code>) + bundled icon.</p>
-            <span class="guide-download-meta">12,572 bytes · SHA-256: 0f305d1bf128b3534d82154d6efdcd56d3807ace678e9a4087f3a33104407098</span>
+            <span class="guide-download-meta">12,572 bytes · SHA-256: 5425671f2a0401b376305614d80ef2932cf0c7b30657e839036d23c17ff2333e</span>
             <div>
-              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.7.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Pack (.zip)</a>
+              <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.8.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Pack (.zip)</a>
             </div>
           </div>
         </div>
 
         <div class="guide-code-strip">
-          <strong>Homebrew Source Tap &amp; Checkout One-Liner</strong>
+          <strong>Sandbox-Clean Homebrew Tap &amp; Checkout One-Liner (No <code>HOMEBREW_NO_SANDBOX=1</code> or <code>node</code>)</strong>
           <pre>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you
 # Or from a git clone: ./scripts/install-plugins.sh --all &amp;&amp; glassgrid status</pre>
         </div>
