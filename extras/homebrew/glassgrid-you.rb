@@ -3,7 +3,7 @@ class GlassgridYou < Formula
   homepage "https://glassgridyou.com"
   url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz"
   # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz | shasum -a 256` after pushing tag v1.9.0
-  sha256 "cb96437127d9e8e0501352ffbfa4a361d21ad4ab40d8560fb0682cc4110e0841"
+  sha256 "53f52cfb09a28e0e780886d898e000a680949a681032c2e3a1d699a99d949333"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
 
