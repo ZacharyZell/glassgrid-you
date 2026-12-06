@@ -1,8 +1,8 @@
 class GlassgridYou < Formula
   desc "Native macOS Multiview client for YouTube, YouTube TV & 18 streaming services"
   homepage "https://glassgridyou.com"
-  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz"
-  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz | shasum -a 256` after pushing tag v1.8.0
+  url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz"
+  # Update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz | shasum -a 256` after pushing tag v1.9.0
   sha256 "cb96437127d9e8e0501352ffbfa4a361d21ad4ab40d8560fb0682cc4110e0841"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
@@ -24,7 +24,7 @@ class GlassgridYou < Formula
     # Build GlassGrid You.app + glassgrid CLI from source using the repo bundler.
     # SKIP_INSTALL=1 outputs to build/GlassGrid You.app instead of writing directly to /Applications.
     ENV["APP_VERSION"] = version.to_s
-    ENV["APP_BUILD"] = "14"
+    ENV["APP_BUILD"] = "15"
     ENV["SKIP_INSTALL"] = "1"
     ENV["SKIP_BUNDLED_PLUGINS"] = "1"
     ENV["GLASSGRID_SPARKLE_LOCAL_PATH"] = "Vendor/Sparkle/Sparkle.xcframework"

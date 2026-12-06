@@ -763,7 +763,7 @@ struct LivePulseTickerBar: View {
             }
         } else if controller.settings.livePulseStreamFocusOnly {
             HStack(spacing: AppSpacing.xs) {
-                Text("No matched stream")
+                Text("No live game detected")
                     .font(AppFont.caption(weight: .medium))
                     .foregroundStyle(AppleTheme.textSecondary)
                     .lineLimit(1)
@@ -771,7 +771,7 @@ struct LivePulseTickerBar: View {
                 Button {
                     isPinPopoverPresented = true
                 } label: {
-                    Text("Pin")
+                    Text("Pin Game")
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(AppleTheme.accentText)
                         .padding(.horizontal, AppSpacing.xs)
@@ -780,6 +780,7 @@ struct LivePulseTickerBar: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isFrozen)
+                .help("Pin a game to this tab")
 
                 Text("·")
                     .font(AppFont.caption)
@@ -788,7 +789,7 @@ struct LivePulseTickerBar: View {
                 Button {
                     controller.toggleLivePulseStreamFocus()
                 } label: {
-                    Text("Show All")
+                    Text("All Leagues")
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(AppleTheme.accentText)
                         .padding(.horizontal, AppSpacing.xs)
@@ -797,6 +798,7 @@ struct LivePulseTickerBar: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isFrozen)
+                .help("Show scores from all enabled leagues")
             }
             .padding(.horizontal, 9)
             .frame(height: 24)

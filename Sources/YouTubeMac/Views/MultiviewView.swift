@@ -35,10 +35,7 @@ struct MultiviewControlBar: View {
     @State private var isSavePresetPopoverPresented = false
     @State private var newPresetName = ""
     @State private var isAddScreenPopoverPresented = false
-
-    private var availableTabsToAdd: [BrowserTab] {
-        controller.tabs.filter { !controller.multiviewTabIDs.contains($0.id) }
-    }
+    @State private var isTabsPopoverPresented = false
 
     private var streamCountLabel: String {
         let count = controller.multiviewTabs.count
@@ -133,6 +130,10 @@ struct MultiviewControlBar: View {
                 .frame(height: 28)
                 .appleGlass(in: Capsule(style: .continuous), interactive: true)
 
+                if controller.tabs.count > controller.multiviewTabs.count {
+                    nonGridTabsButton
+                }
+
                 Spacer(minLength: AppSpacing.md)
 
                 // Responsive audio hint (degrades gracefully at narrow Split Screen widths with zero mid-word truncation)
@@ -151,284 +152,15 @@ struct MultiviewControlBar: View {
                 }
                 .layoutPriority(-1)
 
-                // Trailing action capsule: Reset Mix (when custom), Save Layout, Add Stream, Mute All, Exit Single View
+                // Trailing 5-control Liquid Glass cluster: Add Screen, Audio, Sync & Watch-Along, Layouts & Presets, Single View
                 HStack(spacing: AppSpacing.sm) {
-                    if controller.hasCustomMultiviewMix {
-                        Button {
-                            controller.resetMultiviewMixer()
-                        } label: {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: AppSpacing.xs) {
-                                    Image(systemName: "arrow.counterclockwise")
-                                        .font(AppIconFont.sm(weight: .semibold))
-                                    Text("Reset Mix")
-                                        .font(AppFont.caption(weight: .semibold))
-                                }
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-
-                                HStack(spacing: AppSpacing.xs) {
-                                    Image(systemName: "arrow.counterclockwise")
-                                        .font(AppIconFont.sm(weight: .semibold))
-                                    Text("Reset")
-                                        .font(AppFont.caption(weight: .semibold))
-                                }
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-
-                                Image(systemName: "arrow.counterclockwise")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                    .fixedSize()
-                                    .padding(.horizontal, AppSpacing.md)
-                            }
-                            .foregroundStyle(AppleTheme.accentText)
-                            .frame(height: 28)
-                            .appleGlass(
-                                in: Capsule(style: .continuous),
-                                tint: AppleTheme.accentText.opacity(0.14),
-                                interactive: true
-                            )
-                            .contentShape(Capsule(style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .help("Reset Multiview Audio Mixer")
-                    }
-
-                    savePresetButton
-
-                    workspacesMenu
-
-                    Button {
-                        controller.masterTogglePlayPauseAllMultiviewTiles()
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "playpause.fill")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Play/Pause")
-                                    .font(AppFont.caption(weight: .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: "playpause.fill")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Master Play / Pause All Multiview Streams")
-
-                    Button {
-                        controller.syncAllMultiviewTilesToLive()
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Sync All")
-                                    .font(AppFont.caption(weight: .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Sync All Streams to Live Edge")
-
-                    Button {
-                        if controller.multiviewOffsetLockEnabled {
-                            controller.setMultiviewOffsetLock(false)
-                        } else {
-                            controller.lockCurrentMultiviewOffsets()
-                        }
-                    } label: {
-                        let locked = controller.multiviewOffsetLockEnabled
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: locked ? "lock.fill" : "lock.open")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Lock Offsets")
-                                    .font(AppFont.caption(weight: locked ? .semibold : .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: locked ? "lock.fill" : "lock.open")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(locked ? AppleTheme.accentText : Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(
-                            in: Capsule(style: .continuous),
-                            tint: locked ? AppleTheme.accentText.opacity(0.16) : nil,
-                            interactive: true
-                        )
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help(controller.multiviewOffsetLockEnabled ? "Unlock Watch-Along Offsets" : "Lock Current Watch-Along Offsets")
-
-                    Menu {
-                        Button("Play / Pause All") {
-                            controller.masterTogglePlayPauseAllMultiviewTiles()
-                        }
-                        Button(controller.multiviewOffsetLockEnabled ? "Unlock Watch-Along Offsets" : "Lock Watch-Along Offsets") {
-                            if controller.multiviewOffsetLockEnabled {
-                                controller.setMultiviewOffsetLock(false)
-                            } else {
-                                controller.lockCurrentMultiviewOffsets()
-                            }
-                        }
-                        Divider()
-                        Button("Nudge All −5s") {
-                            controller.masterNudgeAllMultiviewTiles(by: -5)
-                        }
-                        Button("Nudge All +5s") {
-                            controller.masterNudgeAllMultiviewTiles(by: 5)
-                        }
-                        Divider()
-                        Button("Reset Offsets") {
-                            controller.resetMultiviewSyncOffsets()
-                        }
-                        .disabled(controller.multiviewSyncOffsetsByTabID.isEmpty && !controller.multiviewOffsetLockEnabled)
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "clock.arrow.2.circlepath")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Nudge")
-                                    .font(AppFont.caption(weight: .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: "clock.arrow.2.circlepath")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Master Watch-Along Controls (Nudge All −5s / +5s, Lock & Reset Offsets)")
-
-                    Button {
-                        controller.toggleMultiviewAutoSync()
-                    } label: {
-                        let autoSyncOn = controller.isMultiviewAutoSyncEnabled
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: autoSyncOn ? "waveform.path.ecg.rectangle.fill" : "waveform.path.ecg.rectangle")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Auto-Sync")
-                                    .font(AppFont.caption(weight: autoSyncOn ? .semibold : .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: autoSyncOn ? "waveform.path.ecg.rectangle.fill" : "waveform.path.ecg.rectangle")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(autoSyncOn ? AppleTheme.accentText : Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(
-                            in: Capsule(style: .continuous),
-                            tint: autoSyncOn ? AppleTheme.accentText.opacity(0.16) : nil,
-                            interactive: true
-                        )
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help(controller.isMultiviewAutoSyncEnabled ? "Disable Multiview Auto-Sync" : "Enable Soft Rate Auto-Sync")
-
-                    smartAudioFocusButton
-
-                    Menu {
-                        Button("Copy Multiview Link") {
-                            _ = controller.copyMultiviewShareLink()
-                        }
-                        Button("Copy Watch-Party Sync Link") {
-                            _ = controller.copyWatchPartySyncLink()
-                        }
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Share")
-                                    .font(AppFont.caption(weight: .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
-
-                            Image(systemName: "square.and.arrow.up")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Copy Multiview Link or Watch-Party Sync Link")
-
                     addStreamMenu
 
                     audioDuckMixMenu
 
-                    Button {
-                        controller.muteAllMultiviewTiles()
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: AppSpacing.xs) {
-                                Image(systemName: "speaker.slash.fill")
-                                    .font(AppIconFont.sm(weight: .semibold))
-                                Text("Mute All")
-                                    .font(AppFont.caption(weight: .medium))
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, AppSpacing.md)
+                    syncWatchAlongMenu
 
-                            Image(systemName: "speaker.slash.fill")
-                                .font(AppIconFont.sm(weight: .semibold))
-                                .fixedSize()
-                                .padding(.horizontal, AppSpacing.md)
-                        }
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                        .frame(height: 28)
-                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                        .contentShape(Capsule(style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Mute All Multiview Streams")
+                    layoutsPresetsMenu
 
                     Button {
                         controller.exitMultiview()
@@ -474,22 +206,202 @@ struct MultiviewControlBar: View {
     }
 
     @ViewBuilder
-    private var savePresetButton: some View {
+    private var nonGridTabsButton: some View {
         Button {
-            newPresetName = defaultPresetName()
-            isSavePresetPopoverPresented = true
+            isTabsPopoverPresented.toggle()
         } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: "bookmark.badge.plus")
+                    Image(systemName: "square.on.square")
                         .font(AppIconFont.sm(weight: .semibold))
-                    Text("Save")
+                        .foregroundStyle(AppleTheme.accentText)
+                    Text("\(controller.tabs.count) Tabs")
+                        .font(AppFont.caption(weight: .semibold, tabular: true))
+                        .foregroundStyle(.primary)
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "square.on.square")
+                        .font(AppIconFont.sm(weight: .semibold))
+                        .foregroundStyle(AppleTheme.accentText)
+                    Text("\(controller.tabs.count)")
+                        .font(AppFont.caption(weight: .semibold, tabular: true))
+                        .foregroundStyle(.primary)
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+            }
+            .frame(height: 28)
+            .appleGlass(in: Capsule(style: .continuous), interactive: true)
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help("Switch Between All \(controller.tabs.count) Open Tabs")
+        .popover(isPresented: $isTabsPopoverPresented, arrowEdge: .bottom) {
+            CompactTabsPopoverView(
+                controller: controller,
+                onDismiss: { isTabsPopoverPresented = false }
+            )
+            .environment(\.font, AppFont.body)
+        }
+    }
+
+    @ViewBuilder
+    private var syncWatchAlongMenu: some View {
+        let isHighlighted = controller.isMultiviewAutoSyncEnabled || controller.multiviewOffsetLockEnabled
+        Menu {
+            Button("Play / Pause All") {
+                controller.masterTogglePlayPauseAllMultiviewTiles()
+            }
+            Button("Sync All to Live") {
+                controller.syncAllMultiviewTilesToLive()
+            }
+
+            Divider()
+
+            Button(controller.multiviewOffsetLockEnabled ? "Unlock Watch-Along Offsets" : "Lock Watch-Along Offsets") {
+                if controller.multiviewOffsetLockEnabled {
+                    controller.setMultiviewOffsetLock(false)
+                } else {
+                    controller.lockCurrentMultiviewOffsets()
+                }
+            }
+
+            Toggle(
+                "Soft Rate Auto-Sync",
+                isOn: Binding(
+                    get: { controller.isMultiviewAutoSyncEnabled },
+                    set: { nextValue in
+                        if nextValue != controller.isMultiviewAutoSyncEnabled {
+                            controller.toggleMultiviewAutoSync()
+                        }
+                    }
+                )
+            )
+
+            Button("Nudge All −5s") {
+                controller.masterNudgeAllMultiviewTiles(by: -5)
+            }
+            Button("Nudge All +5s") {
+                controller.masterNudgeAllMultiviewTiles(by: 5)
+            }
+            Button("Reset Offsets") {
+                controller.resetMultiviewSyncOffsets()
+            }
+            .disabled(controller.multiviewSyncOffsetsByTabID.isEmpty && !controller.multiviewOffsetLockEnabled)
+
+            Divider()
+
+            Button("Copy Multiview Link") {
+                _ = controller.copyMultiviewShareLink()
+            }
+            Button("Copy Watch-Party Sync Link") {
+                _ = controller.copyWatchPartySyncLink()
+            }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "clock.arrow.2.circlepath")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Sync & Watch-Along")
+                        .font(AppFont.caption(weight: isHighlighted ? .semibold : .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "clock.arrow.2.circlepath")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Sync")
+                        .font(AppFont.caption(weight: isHighlighted ? .semibold : .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                Image(systemName: "clock.arrow.2.circlepath")
+                    .font(AppIconFont.sm(weight: .semibold))
+                    .fixedSize()
+                    .padding(.horizontal, AppSpacing.md)
+            }
+            .foregroundStyle(isHighlighted ? AppleTheme.accentText : Color.primary.opacity(0.86))
+            .frame(height: 28)
+            .appleGlass(
+                in: Capsule(style: .continuous),
+                tint: isHighlighted ? AppleTheme.accentText.opacity(0.16) : nil,
+                interactive: true
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Sync All to Live, Watch-Along Offsets, Auto-Sync & Share Links")
+    }
+
+    @ViewBuilder
+    private var layoutsPresetsMenu: some View {
+        let savedPresets = controller.settings.savedMultiviewPresets
+        let savedWorkspaces = controller.coordinator?.settings.savedWorkspaces ?? []
+        Menu {
+            Button("Save Current Grid as Preset…") {
+                Task { @MainActor in
+                    newPresetName = defaultPresetName()
+                    isSavePresetPopoverPresented = true
+                }
+            }
+            .disabled(controller.hasLiveFullscreenTab)
+
+            if !savedPresets.isEmpty {
+                Section("Saved Presets") {
+                    ForEach(savedPresets) { preset in
+                        Button("\(preset.name) (\(preset.urlStrings.count)×)") {
+                            controller.launchMultiviewPreset(preset)
+                        }
+                        .disabled(controller.hasLiveFullscreenTab)
+                    }
+                }
+            }
+
+            Divider()
+
+            Button("Save Sports Wall…") {
+                controller.coordinator?.promptSaveCurrentWorkspace()
+            }
+            .disabled(controller.hasLiveFullscreenTab)
+
+            if !savedWorkspaces.isEmpty {
+                Section("Sports Walls") {
+                    ForEach(savedWorkspaces) { workspace in
+                        Button("\(workspace.name) (Windows: \(workspace.windows.count))") {
+                            _ = controller.coordinator?.launchWorkspace(id: workspace.id)
+                        }
+                        .disabled(controller.hasLiveFullscreenTab)
+                    }
+                }
+            }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "rectangle.3.group")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Layouts & Presets")
                         .font(AppFont.caption(weight: .medium))
                 }
                 .fixedSize()
                 .padding(.horizontal, AppSpacing.md)
 
-                Image(systemName: "bookmark.badge.plus")
+                HStack(spacing: AppSpacing.xs) {
+                    Image(systemName: "rectangle.3.group")
+                        .font(AppIconFont.sm(weight: .semibold))
+                    Text("Layouts")
+                        .font(AppFont.caption(weight: .medium))
+                }
+                .fixedSize()
+                .padding(.horizontal, AppSpacing.md)
+
+                Image(systemName: "rectangle.3.group")
                     .font(AppIconFont.sm(weight: .semibold))
                     .fixedSize()
                     .padding(.horizontal, AppSpacing.md)
@@ -499,8 +411,10 @@ struct MultiviewControlBar: View {
             .appleGlass(in: Capsule(style: .continuous), interactive: true)
             .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.plain)
-        .help("Save Current Multiview Grid as Preset")
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Save & Load Multiview Presets and Multi-Display Sports Walls")
         .popover(isPresented: $isSavePresetPopoverPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
                 Text("Save Multiview Preset")
@@ -540,107 +454,6 @@ struct MultiviewControlBar: View {
     private func commitSavePreset() {
         controller.saveCurrentMultiviewAsPreset(name: newPresetName)
         isSavePresetPopoverPresented = false
-    }
-
-    @ViewBuilder
-    private var workspacesMenu: some View {
-        let savedWorkspaces = controller.coordinator?.settings.savedWorkspaces ?? []
-        Menu {
-            Button("Save Sports Wall…") {
-                controller.coordinator?.promptSaveCurrentWorkspace()
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            if !savedWorkspaces.isEmpty {
-                Divider()
-
-                ForEach(savedWorkspaces) { workspace in
-                    Button("\(workspace.name) (Windows: \(workspace.windows.count))") {
-                        _ = controller.coordinator?.launchWorkspace(id: workspace.id)
-                    }
-                    .disabled(controller.hasLiveFullscreenTab)
-                }
-            }
-        } label: {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: "rectangle.3.group")
-                        .font(AppIconFont.sm(weight: .semibold))
-                    Text("Walls")
-                        .font(AppFont.caption(weight: .medium))
-                }
-                .fixedSize()
-                .padding(.horizontal, AppSpacing.md)
-
-                Image(systemName: "rectangle.3.group")
-                    .font(AppIconFont.sm(weight: .semibold))
-                    .fixedSize()
-                    .padding(.horizontal, AppSpacing.md)
-            }
-            .foregroundStyle(Color.primary.opacity(0.86))
-            .frame(height: 28)
-            .appleGlass(in: Capsule(style: .continuous), interactive: true)
-            .contentShape(Capsule(style: .continuous))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Multi-Display Sports Wall Workspaces")
-    }
-
-    @ViewBuilder
-    private var smartAudioFocusButton: some View {
-        let isOn = controller.coordinator?.settings.smartAudioFocusEnabled ?? false
-        Button {
-            _ = controller.coordinator?.toggleSmartAudioFocus()
-        } label: {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: "waveform.badge.magnifyingglass")
-                        .font(AppIconFont.sm(weight: .semibold))
-                    Text("Auto-Focus")
-                        .font(AppFont.caption(weight: isOn ? .semibold : .medium))
-                }
-                .fixedSize()
-                .padding(.horizontal, AppSpacing.md)
-
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: "waveform.badge.magnifyingglass")
-                        .font(AppIconFont.sm(weight: .semibold))
-                    Text("Auto")
-                        .font(AppFont.caption(weight: isOn ? .semibold : .medium))
-                }
-                .fixedSize()
-                .padding(.horizontal, AppSpacing.md)
-
-                Image(systemName: "waveform.badge.magnifyingglass")
-                    .font(AppIconFont.sm(weight: .semibold))
-                    .fixedSize()
-                    .padding(.horizontal, AppSpacing.md)
-            }
-            .foregroundStyle(isOn ? AppleTheme.accentText : Color.primary.opacity(0.86))
-            .frame(height: 28)
-            .appleGlass(
-                in: Capsule(style: .continuous),
-                tint: isOn ? AppleTheme.accentText.opacity(0.16) : nil,
-                interactive: true
-            )
-            .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Smart Sports Audio Auto-Focus")
-        .accessibilityValue(isOn ? "On" : "Off")
-        .help(smartAudioFocusHelpText(isOn: isOn))
-    }
-
-    private func smartAudioFocusHelpText(isOn: Bool) -> String {
-        if isOn {
-            if let reason = controller.lastSmartAudioReason, !reason.isEmpty {
-                return "Smart Sports Audio Auto-Focus Active (\(reason)) — Automatically shifts audio to crunch-time live games (45s dwell, 90s manual grace)"
-            }
-            return "Smart Sports Audio Auto-Focus On — Automatically shifts audio to crunch-time live games (45s dwell, 90s manual grace)"
-        }
-        return "Enable Smart Sports Audio Auto-Focus — Automatically shifts Multiview audio to crunch-time live games (45s dwell, 90s manual grace)"
     }
 
     @ViewBuilder
@@ -693,7 +506,20 @@ struct MultiviewControlBar: View {
     private var audioDuckMixMenu: some View {
         let duckOn = controller.settings.multiviewAudioDuckingEnabled
         let duckPercent = controller.settings.multiviewDuckVolumePercent
+        let smartAudioOn = controller.coordinator?.settings.smartAudioFocusEnabled ?? false
+        let isHighlighted = duckOn || smartAudioOn
         Menu {
+            Button("Mute All") {
+                controller.muteAllMultiviewTiles()
+            }
+
+            Button("Reset Custom Mix") {
+                controller.resetMultiviewMixer(showFeedback: true)
+            }
+            .disabled(!controller.hasCustomMultiviewMix)
+
+            Divider()
+
             Button {
                 controller.setMultiviewAudioDucking(enabled: false)
             } label: {
@@ -704,48 +530,53 @@ struct MultiviewControlBar: View {
                 }
             }
 
-            Divider()
-
             duckPresetButton(percent: 15, title: "15% · Subtle Background", duckOn: duckOn, currentPercent: duckPercent)
             duckPresetButton(percent: 25, title: "25% · Watch-Along", duckOn: duckOn, currentPercent: duckPercent)
             duckPresetButton(percent: 40, title: "40% · Dual Commentary", duckOn: duckOn, currentPercent: duckPercent)
 
             Divider()
 
-            Button("Reset Custom Mix") {
-                controller.resetMultiviewMixer(showFeedback: true)
-            }
-            .disabled(!controller.hasCustomMultiviewMix)
+            Toggle(
+                "Smart Sports Audio Auto-Focus",
+                isOn: Binding(
+                    get: { controller.coordinator?.settings.smartAudioFocusEnabled ?? false },
+                    set: { nextValue in
+                        if nextValue != (controller.coordinator?.settings.smartAudioFocusEnabled ?? false) {
+                            _ = controller.coordinator?.toggleSmartAudioFocus()
+                        }
+                    }
+                )
+            )
         } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                    Image(systemName: isHighlighted ? "slider.horizontal.3" : "speaker.wave.2")
                         .font(AppIconFont.sm(weight: .semibold))
-                    Text(duckOn ? "Duck \(duckPercent)%" : "Mix")
-                        .font(AppFont.caption(weight: duckOn ? .semibold : .medium, tabular: true))
+                    Text(duckOn ? "Duck \(duckPercent)%" : (smartAudioOn ? "Auto Audio" : "Audio"))
+                        .font(AppFont.caption(weight: isHighlighted ? .semibold : .medium, tabular: true))
                 }
                 .fixedSize()
                 .padding(.horizontal, AppSpacing.md)
 
                 HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                    Image(systemName: isHighlighted ? "slider.horizontal.3" : "speaker.wave.2")
                         .font(AppIconFont.sm(weight: .semibold))
                     Text(duckOn ? "\(duckPercent)%" : "Mix")
-                        .font(AppFont.caption(weight: duckOn ? .semibold : .medium, tabular: true))
+                        .font(AppFont.caption(weight: isHighlighted ? .semibold : .medium, tabular: true))
                 }
                 .fixedSize()
                 .padding(.horizontal, AppSpacing.md)
 
-                Image(systemName: duckOn ? "slider.horizontal.3" : "speaker.wave.2")
+                Image(systemName: isHighlighted ? "slider.horizontal.3" : "speaker.wave.2")
                     .font(AppIconFont.sm(weight: .semibold))
                     .fixedSize()
                     .padding(.horizontal, AppSpacing.md)
             }
-            .foregroundStyle(duckOn ? AppleTheme.accentText : Color.primary.opacity(0.86))
+            .foregroundStyle(isHighlighted ? AppleTheme.accentText : Color.primary.opacity(0.86))
             .frame(height: 28)
             .appleGlass(
                 in: Capsule(style: .continuous),
-                tint: duckOn ? AppleTheme.accentText.opacity(0.16) : nil,
+                tint: isHighlighted ? AppleTheme.accentText.opacity(0.16) : nil,
                 interactive: true
             )
             .contentShape(Capsule(style: .continuous))
@@ -755,8 +586,8 @@ struct MultiviewControlBar: View {
         .fixedSize()
         .help(
             duckOn
-                ? "Watch-Along Audio Mix: Background streams ducked to \(duckPercent)%"
-                : "Watch-Along Audio Mix: Background streams muted"
+                ? "Audio Mix: Background streams ducked to \(duckPercent)%"
+                : (smartAudioOn ? "Audio Mix & Smart Sports Audio Auto-Focus On" : "Audio Mix, Ducking & Smart Sports Audio Auto-Focus")
         )
     }
 
@@ -1185,7 +1016,7 @@ struct MultiviewOverlayView: View {
                 let showCleanBoxAction = controller.settings.cleanBoxStreamingPlayers
                     && (tab.mediaStatus.isCleanBoxActive || tab.isCleanBoxBypassed)
                 if showCleanBoxAction {
-                    Button(tab.isCleanBoxBypassed ? "Clean-Box Video" : "Show Full Page") {
+                    Button(tab.isCleanBoxBypassed ? "Video Only" : "Show Full Page") {
                         controller.toggleCleanBox(forTabID: tab.id)
                     }
                     Divider()

@@ -265,3 +265,10 @@ public enum StreamingProfileCatalog {
         return normalize(decoded)
     }
 }
+
+extension StreamingProfileCatalog {
+    /// Shows the sidebar profile switcher only when two or more profiles are configured.
+    public static func shouldShowProfileSwitcher(profiles: [StreamingProfile]) -> Bool {
+        profiles.count > 1
+    }
+}

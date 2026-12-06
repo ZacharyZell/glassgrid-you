@@ -78,16 +78,22 @@ struct TabStripView: View {
                 }
             }
 
-            AppleIconButton(systemImage: "plus", helpText: "Add to Grid, Open Service, or New Tab (⌘T)") {
+            AppleIconButton(
+                systemImage: "plus",
+                helpText: controller.isMultiviewActive
+                    ? "Add Screen to Multiview or New Tab (⌘T)"
+                    : "New Tab or Open Service (⌘T)"
+            ) {
                 isAddPickerPresented.toggle()
             }
             .appleGlass(in: Circle(), interactive: true)
             .popover(isPresented: $isAddPickerPresented, arrowEdge: .bottom) {
                 AddScreenServicePickerPopover(
                     controller: controller,
-                    initialMode: .addToGrid,
+                    initialMode: GridPickerTargetMode.defaultMode(isMultiviewActive: controller.isMultiviewActive),
                     onDismiss: { isAddPickerPresented = false }
                 )
+                .id(controller.isMultiviewActive)
                 .environment(\.font, AppFont.body)
             }
             .contextMenu {
@@ -255,7 +261,7 @@ struct TabStripView: View {
             let showCleanBoxAction = controller.settings.cleanBoxStreamingPlayers
                 && (tab.mediaStatus.isCleanBoxActive || tab.isCleanBoxBypassed)
             if showCleanBoxAction {
-                Button(tab.isCleanBoxBypassed ? "Clean-Box Video" : "Show Full Page") {
+                Button(tab.isCleanBoxBypassed ? "Video Only" : "Show Full Page") {
                     controller.toggleCleanBox(forTabID: tab.id)
                 }
             }

@@ -226,6 +226,7 @@ private struct WindowSceneRootView: View {
     let appDelegate: AppDelegate
     let windowID: UUID
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let controller = coordinator.controller(for: windowID)
@@ -234,6 +235,9 @@ private struct WindowSceneRootView: View {
                 appDelegate.attachCoordinator(coordinator)
                 coordinator.openWindowHandler = { id in
                     openWindow(id: "main", value: id)
+                }
+                coordinator.openSettingsHandler = {
+                    openSettings()
                 }
             }
             .preferredColorScheme(coordinator.settings.preferredColorScheme)
@@ -603,13 +607,11 @@ struct YouTubeMacApp: App {
                 && (targetSnapshot?.selectedTab?.routingMode == .companion)
                 && ((targetSnapshot?.selectedTab?.mediaStatus.isCleanBoxActive ?? false) || cleanBypassed)
                 && !(targetSnapshot?.isMultiviewActive ?? false)
-            Button(cleanBypassed ? "Restore Clean-Box Video" : "Show Full Page") {
+            Button(cleanBypassed ? "Video Only" : "Show Full Page") {
                 coordinator.commandTarget?.toggleCleanBoxForActiveTab()
             }
             .keyboardShortcut("b", modifiers: [.command, .shift])
             .disabled(targetSnapshot == nil || !cleanControlAvailable)
-
-            Divider()
 
             Button((targetSnapshot?.isMultiviewActive ?? false) ? "Exit Multiview" : "Multiview (Up to 4 Streams)") {
                 coordinator.commandTarget?.toggleMultiview()
@@ -617,59 +619,81 @@ struct YouTubeMacApp: App {
             .keyboardShortcut("g", modifiers: [.command, .shift])
             .disabled(targetSnapshot == nil || anyFullscreen)
 
-            Button("Cycle Multiview Layout") {
-                coordinator.commandTarget?.cycleMultiviewLayoutMode()
+            Button("Stream to AirPlay & TV Displays…") {
+                coordinator.commandTarget?.openAirPlayPopover()
             }
-            .keyboardShortcut("g", modifiers: [.command, .option])
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false) || anyFullscreen)
+            .disabled(targetSnapshot == nil || anyFullscreen)
 
-            Button((targetSnapshot?.isMultiviewSoloActive ?? false) ? "Back to Multiview Grid" : "Solo / Expand Multiview Tile") {
-                coordinator.commandTarget?.toggleMultiviewSolo()
+            Button("Open Notes & Transcript") {
+                coordinator.commandTarget?.openCompanionDrawerNotes()
             }
-            .keyboardShortcut("z", modifiers: [.command, .option])
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false) || anyFullscreen)
+            .disabled(targetSnapshot == nil || anyFullscreen)
 
-            Button("Add Stream to Multiview") {
-                coordinator.commandTarget?.addTileToMultiview()
-            }
-            .disabled(targetSnapshot == nil || ((targetSnapshot?.isMultiviewActive ?? false) && !(targetSnapshot?.canAddMultiviewTile ?? false)) || anyFullscreen)
+            Divider()
 
-            Button("Open YouTube TV in Multiview") {
-                coordinator.commandTarget?.openYouTubeTVInMultiview()
-            }
-            .disabled(targetSnapshot == nil || ((targetSnapshot?.isMultiviewActive ?? false) && !(targetSnapshot?.canAddMultiviewTile ?? false)) || anyFullscreen)
+            Menu("Multiview") {
+                Button("Cycle Multiview Layout") {
+                    coordinator.commandTarget?.cycleMultiviewLayoutMode()
+                }
+                .keyboardShortcut("g", modifiers: [.command, .option])
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false) || anyFullscreen)
 
-            Button("Master Play/Pause Multiview") {
-                coordinator.commandTarget?.masterTogglePlayPauseAllMultiviewTiles()
-            }
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+                Button((targetSnapshot?.isMultiviewSoloActive ?? false) ? "Back to Multiview Grid" : "Solo / Expand Multiview Tile") {
+                    coordinator.commandTarget?.toggleMultiviewSolo()
+                }
+                .keyboardShortcut("z", modifiers: [.command, .option])
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false) || anyFullscreen)
 
-            Button("Sync All Multiview Streams") {
-                coordinator.commandTarget?.syncAllMultiviewTilesToLive()
-            }
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+                Divider()
 
-            Button("Copy Shareable Multiview Link") {
-                _ = coordinator.commandTarget?.copyMultiviewShareLink()
-            }
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+                Button("Add Stream to Multiview") {
+                    coordinator.commandTarget?.addTileToMultiview()
+                }
+                .disabled(targetSnapshot == nil || ((targetSnapshot?.isMultiviewActive ?? false) && !(targetSnapshot?.canAddMultiviewTile ?? false)) || anyFullscreen)
 
-            Button("Copy Watch-Party Sync Link") {
-                _ = coordinator.commandTarget?.copyWatchPartySyncLink()
-            }
-            .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+                Button("Open YouTube TV in Multiview") {
+                    coordinator.commandTarget?.openYouTubeTVInMultiview()
+                }
+                .disabled(targetSnapshot == nil || ((targetSnapshot?.isMultiviewActive ?? false) && !(targetSnapshot?.canAddMultiviewTile ?? false)) || anyFullscreen)
 
-            Toggle(
-                "Smart Sports Audio Auto-Focus",
-                isOn: Binding(
-                    get: { coordinator.settings.smartAudioFocusEnabled },
-                    set: { nextValue in
-                        if nextValue != coordinator.settings.smartAudioFocusEnabled {
-                            _ = coordinator.toggleSmartAudioFocus()
+                Divider()
+
+                Button("Master Play/Pause Multiview") {
+                    coordinator.commandTarget?.masterTogglePlayPauseAllMultiviewTiles()
+                }
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+
+                Button("Sync All Multiview Streams") {
+                    coordinator.commandTarget?.syncAllMultiviewTilesToLive()
+                }
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+
+                Divider()
+
+                Button("Copy Shareable Multiview Link") {
+                    _ = coordinator.commandTarget?.copyMultiviewShareLink()
+                }
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+
+                Button("Copy Watch-Party Sync Link") {
+                    _ = coordinator.commandTarget?.copyWatchPartySyncLink()
+                }
+                .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
+
+                Divider()
+
+                Toggle(
+                    "Smart Sports Audio Auto-Focus",
+                    isOn: Binding(
+                        get: { coordinator.settings.smartAudioFocusEnabled },
+                        set: { nextValue in
+                            if nextValue != coordinator.settings.smartAudioFocusEnabled {
+                                _ = coordinator.toggleSmartAudioFocus()
+                            }
                         }
-                    }
+                    )
                 )
-            )
+            }
 
             Menu("Multiview Audio Focus") {
                 ForEach(1...MultiviewGridLayout.maxTiles, id: \.self) { slot in
@@ -701,11 +725,6 @@ struct YouTubeMacApp: App {
                 }
                 .disabled(!(targetSnapshot?.isMultiviewActive ?? false))
             }
-
-            Button("Stream to AirPlay & TV Displays…") {
-                coordinator.commandTarget?.openAirPlayPopover()
-            }
-            .disabled(targetSnapshot == nil || anyFullscreen)
 
             Divider()
 
@@ -745,52 +764,53 @@ struct YouTubeMacApp: App {
                 }
             }
 
-            Menu("A-B Loop") {
-                Button("Set Loop Start (A)") {
-                    coordinator.commandTarget?.setABLoopStart()
+            Menu("Precision Playback") {
+                Menu("A-B Loop") {
+                    Button("Set Loop Start (A)") {
+                        coordinator.commandTarget?.setABLoopStart()
+                    }
+                    .disabled(!activeMediaStatus.hasVideo)
+
+                    Button("Set Loop End (B)") {
+                        coordinator.commandTarget?.setABLoopEnd()
+                    }
+                    .disabled(!activeMediaStatus.hasVideo)
+
+                    Button("Toggle A-B Loop") {
+                        coordinator.commandTarget?.toggleABLoop()
+                    }
+                    .disabled(!(targetSnapshot?.activeABLoop.isComplete ?? false))
+
+                    Button("Clear A-B Loop") {
+                        coordinator.commandTarget?.clearABLoop()
+                    }
+                    .disabled((targetSnapshot?.activeABLoop.startSeconds == nil) && (targetSnapshot?.activeABLoop.endSeconds == nil))
                 }
-                .disabled(!activeMediaStatus.hasVideo)
 
-                Button("Set Loop End (B)") {
-                    coordinator.commandTarget?.setABLoopEnd()
+                Divider()
+
+                Button("Step Frame Forward") {
+                    coordinator.commandTarget?.stepFrame(forward: true)
                 }
-                .disabled(!activeMediaStatus.hasVideo)
+                .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
 
-                Button("Toggle A-B Loop") {
-                    coordinator.commandTarget?.toggleABLoop()
+                Button("Step Frame Backward") {
+                    coordinator.commandTarget?.stepFrame(forward: false)
                 }
-                .disabled(!(targetSnapshot?.activeABLoop.isComplete ?? false))
+                .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
 
-                Button("Clear A-B Loop") {
-                    coordinator.commandTarget?.clearABLoop()
+                Button("Toggle 21:9 Aspect Fill") {
+                    coordinator.commandTarget?.toggleAspectFill()
                 }
-                .disabled((targetSnapshot?.activeABLoop.startSeconds == nil) && (targetSnapshot?.activeABLoop.endSeconds == nil))
-            }
+                .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
 
-            Button("Step Frame Forward") {
-                coordinator.commandTarget?.stepFrame(forward: true)
-            }
-            .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
+                Divider()
 
-            Button("Step Frame Backward") {
-                coordinator.commandTarget?.stepFrame(forward: false)
+                Button("Jump to SponsorBlock Highlight") {
+                    coordinator.commandTarget?.jumpToHighlight()
+                }
+                .disabled(targetSnapshot?.currentHighlightSegment == nil)
             }
-            .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
-
-            Button("Toggle 21:9 Aspect Fill") {
-                coordinator.commandTarget?.toggleAspectFill()
-            }
-            .disabled(!activeMediaStatus.hasVideo || !(targetSnapshot?.canApplyAspectFill ?? false))
-
-            Button("Jump to SponsorBlock Highlight") {
-                coordinator.commandTarget?.jumpToHighlight()
-            }
-            .disabled(targetSnapshot?.currentHighlightSegment == nil)
-
-            Button("Open Notes & Transcript") {
-                coordinator.commandTarget?.openCompanionDrawerNotes()
-            }
-            .disabled(targetSnapshot == nil || anyFullscreen)
 
             Menu("Sleep Timer") {
                 ForEach(SleepTimerOption.allCases) { option in
@@ -835,17 +855,17 @@ struct YouTubeMacApp: App {
                 }
             }
 
-            Divider()
+            Menu("Capture Frame") {
+                Button("Copy Video Frame") {
+                    coordinator.commandTarget?.copyVideoFrame()
+                }
+                .disabled(!activeMediaStatus.hasVideo)
 
-            Button("Copy Video Frame") {
-                coordinator.commandTarget?.copyVideoFrame()
+                Button("Save Video Frame…") {
+                    coordinator.commandTarget?.saveVideoFrame()
+                }
+                .disabled(!activeMediaStatus.hasVideo)
             }
-            .disabled(!activeMediaStatus.hasVideo)
-
-            Button("Save Video Frame…") {
-                coordinator.commandTarget?.saveVideoFrame()
-            }
-            .disabled(!activeMediaStatus.hasVideo)
         }
 
         CommandGroup(after: .sidebar) {

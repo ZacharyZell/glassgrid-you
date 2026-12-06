@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.9.0, v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.8.0</strong>, Build 14).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.9.0</strong>, Build 15).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-8-0">
+          <a class="release-jump-pill" href="#v1-9-0">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.9.0</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-8-0">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.8.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-7-0">
@@ -166,11 +170,66 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-8-0">
+        <article class="release-card release-card--latest" id="v1-9-0">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.9.0</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg · Build 15</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-05">Dec 5, 2026</time>
+              <span>11.5 MB Signed .dmg (Notarized Build 15)</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.8.0...v1.9.0" target="_blank" rel="noopener noreferrer">Compare v1.8.0 &rarr; v1.9.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.8.0 (Build 14):</strong> Ships the complete <strong>10-fix UX &amp; Navigation Audit Polish</strong> as a signed &amp; Apple-notarized release (<code>12,055,220</code> bytes, SHA-256 <code>e1fdb8b8552bf25d439ddaf9436a276689047a66492042e538f6782a37b2aee7</code>)&mdash;eliminating duplicate YouTube search bars and dual right-hand drawers, condensing the top-right toolbar and Multiview bar, replacing jargon labels (<strong>Video Only</strong> &amp; <strong>Safari Fallback</strong>), making the <code>+</code> picker context-aware, adding explicit Live Sports opt-in onboarding &amp; drawer CTAs, consolidating Sidebar <strong>Accounts</strong> &amp; conditional profile switching, grouping <strong>Settings &rarr; Shortcuts</strong>, publishing the <strong>18s v1.9.0 Highlights</strong> video, and expanding automated coverage to <strong>202 Swift tests + 14 Stream Deck tests</strong>.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">Single Search Bar + &#8984;L / &#8984;K</span>
+              <span class="delta-pill">Unified Chat Drawer (&#8984;&#8997;U)</span>
+              <span class="delta-pill">5-Item Toolbar + &#8226;&#8226;&#8226; Menu</span>
+              <span class="delta-pill">Video Only &amp; Safari Fallback</span>
+              <span class="delta-pill">196 &rarr; 202 Swift Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>Single YouTube Search Bar &amp; Split Omnibox (<kbd>&#8984;L</kbd> / <kbd>&#8984;K</kbd>):</strong> <code>EnhancementScript</code> hides YouTube&rsquo;s redundant web search box (<code>#masthead #center</code>, <code>ytd-masthead #center</code>, <code>#masthead yt-searchbox</code>, <code>#masthead ytd-searchbox</code>) and aligns <code>#masthead #container.ytd-masthead</code> (<code>justify-content: flex-end</code>) when <code>cleanWebChrome</code> is enabled while leaving Notifications &amp; Account intact; the native Smart Omnibox splits inline URL editing (<kbd>&#8984;L</kbd>) from a dedicated sibling <kbd>&#8984;K</kbd> Command Palette button.</li>
+                <li><strong>Unified Companion Drawer &amp; Live Chat (<kbd>&#8984;&#8997;U</kbd> / <kbd>&#8984;&#8997;I</kbd>):</strong> Removed the separate standalone <code>LiveChatDrawerView</code> so <kbd>&#8984;&#8997;U</kbd> and <strong>Show Live Chat</strong> open the unified Companion Drawer directly on the lazy <strong>Chat</strong> tab (without turning on Live Sports polling), preserving zero-script isolation for YouTube &amp; Twitch chat and Multiview tile switching.</li>
+                <li><strong>Trimmed 5-Item Top-Right Toolbar &amp; <code>&bull;&bull;&bull;</code> Controls Menu:</strong> Condensed the trailing toolbar capsule to 5 always-visible core buttons (<strong>Multiview</strong>, <strong>Mini-Player</strong>, <strong>Companion Drawer</strong> using <code>sidebar.right</code> when Live Sports is off, <strong>Compact Header</strong>, and <strong>Controls <code>&bull;&bull;&bull;</code></strong>), organizing PiP, AirPlay, Transcript, Bookmarks, Live Chat, Playback Speed, Precision Playback, Appearance &amp; Web Cleanup, and Share neatly inside categorized <code>&bull;&bull;&bull;</code> sections.</li>
+                <li><strong>Clearer User-Facing Labels (<code>Video Only</code> &amp; <code>Safari Fallback</code>):</strong> Renamed <em>Clean-Box</em> controls across toolbar pills, tab context menus, Multiview tile menus, app menus, and Settings to <strong>Video Only</strong> / <strong>Show Full Page</strong> (<kbd>&#8984;&#8679;B</kbd>), and updated <em>Safari DRM</em> service badges in Onboarding, sign-in sheets, and Command Palette (<kbd>&#8984;K</kbd>) to <strong>Safari Fallback</strong>.</li>
+                <li><strong>Context-Aware <code>+</code> Picker &amp; Decluttered 5-Control Multiview Bar:</strong> Added <code>GridPickerTargetMode.defaultMode(isMultiviewActive:)</code> so header/tab <kbd>+</kbd> defaults to <strong>New Tab</strong> in single view and <strong>Add to Grid</strong> during Multiview; hid redundant header <kbd>+</kbd> and the Tab Strip in Multiview while surfacing an <code>N Tabs</code> popover for extra tabs; and grouped Multiview&rsquo;s trailing controls into 5 clean items (<strong>Add Screen</strong>, <strong>Audio</strong>, <strong>Sync &amp; Watch-Along</strong>, <strong>Layouts &amp; Presets</strong>, and <strong>Single View</strong>).</li>
+                <li><strong>Live Sports Opt-In Onboarding &amp; Companion Drawer CTA:</strong> Added an explicit <em>Live Sports &amp; Fantasy Companion (Optional)</em> toggle card in Onboarding (strictly OFF by default, zero background requests unless enabled) plus an inline <strong>Enable Live Sports &amp; Fantasy</strong> CTA when opening sports tabs while disabled, keeping <strong>Notes</strong> and <strong>Chat</strong> immediately usable.</li>
+                <li><strong>Consolidated Sidebar <code>Accounts</code> Menu, Conditional Profile Switcher &amp; Grouped <code>Settings &rarr; Shortcuts</code>:</strong> Guarded the sidebar and collapsed-header profile pill with <code>StreamingProfileCatalog.shouldShowProfileSwitcher(profiles:)</code> (visible only with <code>2+</code> profiles), replaced the bottom-left <em>Account</em> button with an <strong>Accounts</strong> menu (<em>Streaming Sign-In Hub&hellip;</em>, <em>YouTube / Google Sign-In</em>, <em>Manage Google Account</em>, <em>Add / Manage Profiles&hellip;</em> deep-linking via <code>SettingsTabID</code>), grouped <strong>Settings &rarr; Shortcuts</strong> into 4 categorized sections via <code>InAppShortcutCatalog</code>, grouped secondary <strong>Playback</strong> app-menu items into submenus, and replaced the inactive Focus Mode <code>sparkles</code> icon with <code>eye.slash</code>.</li>
+                <li><strong>18-Second v1.9.0 Highlights Video, Stream Deck <code>v1.9.0.0</code>, Raycast Pack &amp; Expanded Test Suite (<code>196 &rarr; 202</code> Swift Tests + <code>14</code> Stream Deck Tests):</strong> Published <a href="https://updates.glassgridyou.com/demo/glassgrid-you-v190-highlights.mp4" target="_blank" rel="noopener noreferrer"><code>glassgrid-you-v190-highlights.mp4</code></a> (<code>10,319,892</code> bytes / <code>10.3 MB</code>, <code>1920&times;1080</code> 60fps, 18s, zero voiceover/captions) embedded on <a href="guide.html#v190-highlights">Walkthrough</a>, published <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.9.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-StreamDeck-v1.9.0.streamDeckPlugin</code></a> (<code>376,699</code> bytes, SHA-256 <code>3a8e5c66d2ef504083f8931f5e2d3e429d0e38a7cd455755ebf3f2ad5210f8e2</code>) and <a href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.9.0.zip" target="_blank" rel="noopener noreferrer"><code>GlassGrid-You-Raycast-Scripts-v1.9.0.zip</code></a> (<code>12,572</code> bytes, SHA-256 <code>51668aecd5bb834d3c74cb50fc75551da97a901e7a6f2c157e30cc31cc2b29c4</code>), and added <code>UXAuditPolishTests</code> alongside expanded <code>CompactHeaderAndPickerTests</code> and <code>YouTubeMacCoreTests</code> to verify all 10 UX polish contracts across <strong>202 Swift tests</strong> (<code>111</code> XCTest + <code>91</code> Swift Testing across 16 suites) + <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--fixed">Fixed</span>
+              <ul class="diff-list">
+                <li><strong>Toolbar Popover Anchoring &amp; Settings Deep-Linking:</strong> Attached AirPlay, Transcript, and Bookmarks popovers cleanly to the <code>&bull;&bull;&bull;</code> Controls menu with deferred <code>Task { @MainActor }</code> presentation so menu dismissal never drops popover presentation, and wired <code>AppCoordinator.openSettingsHandler</code> in <code>WindowSceneRootView</code> so Sidebar &amp; profile management deep-links reliably into <code>SettingsView</code> tabs.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Zero Background Sports Polling &amp; Preserved WebKit Invariants:</strong> Opening the unified Companion Drawer for <strong>Notes</strong> or <strong>Live Chat</strong> (<kbd>&#8984;&#8997;U</kbd>) keeps Live Sports &amp; Fantasy strictly OFF by default with zero sports/fantasy/market network fetches; YouTube search-bar cleanup uses pure CSS without <code>:has(</code>, <code>MutationObserver</code>, or <code>AudioContext</code>; and Live Chat remains strictly allowlisted and zero-script.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-8-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.8.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Sparkle Build 14</span>
+              <span class="release-status release-status--signed">Signed .dmg · Build 14</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-12-02">Dec 2, 2026</time>

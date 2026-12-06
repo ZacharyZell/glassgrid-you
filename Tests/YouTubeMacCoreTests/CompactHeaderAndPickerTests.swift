@@ -31,13 +31,15 @@ struct CompactHeaderAndPickerTests {
         #expect(Set(ids) == expectedIDs)
     }
 
-    @Test("GridPickerTargetMode exposes addToGrid and newTab cases")
+    @Test("GridPickerTargetMode exposes addToGrid and newTab cases and defaultMode helper")
     func gridPickerTargetModes() {
         #expect(GridPickerTargetMode.allCases.count == 2)
         #expect(GridPickerTargetMode.allCases.contains(.addToGrid))
         #expect(GridPickerTargetMode.allCases.contains(.newTab))
         #expect(GridPickerTargetMode.addToGrid.id == "addToGrid")
         #expect(GridPickerTargetMode.newTab.id == "newTab")
+        #expect(GridPickerTargetMode.defaultMode(isMultiviewActive: false) == .newTab)
+        #expect(GridPickerTargetMode.defaultMode(isMultiviewActive: true) == .addToGrid)
     }
 
     @Test("CompactHeaderLayout preserves 52pt height, 26pt centerline, drag gutters, and omnibox floor")

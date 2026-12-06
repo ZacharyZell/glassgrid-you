@@ -40,6 +40,10 @@ public final class AppCoordinator {
     public var currentAudioOutputName: String = "System Output"
     public var isAirPlayAudioActive: Bool = false
     public var connectedDisplays: [ConnectedDisplayDescriptor] = []
+    public var selectedSettingsTab: SettingsTabID = .general
+
+    @ObservationIgnored
+    public var openSettingsHandler: (() -> Void)?
 
     @ObservationIgnored
     public var hasAutoPresentedOnboardingThisSession: Bool = false
@@ -297,6 +301,13 @@ public final class AppCoordinator {
     public func openURLInNewWindow(_ url: URL, routingMode: TabRoutingMode? = nil) {
         let mode = routingMode ?? YouTubeURLRouter.preferredRoutingMode(for: url)
         openNewWindow(request: .url(url, mode))
+    }
+
+    /// Opens the Preferences window directly to `tab` and activates the application.
+    public func openSettings(tab: SettingsTabID) {
+        selectedSettingsTab = tab
+        openSettingsHandler?()
+        NSApp?.activate(ignoringOtherApps: true)
     }
 
     public func launchPresetInNewWindow(_ preset: MultiviewPreset) {

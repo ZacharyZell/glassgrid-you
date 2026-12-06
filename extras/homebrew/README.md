@@ -1,18 +1,18 @@
 # Homebrew Tap & Source-Build Guide for GlassGrid You
 
-This directory contains the Homebrew template for **GlassGrid You** (`v1.8.0`), licensed under the **MIT License**.
+This directory contains the Homebrew template for **GlassGrid You** (`v1.9.0`), licensed under the **MIT License**.
 
 ## Polar `$12` Signed `.dmg` vs. MIT Source Formula
 
 GlassGrid You uses a transparent dual distribution model:
 
 1. **Public MIT Source Formula (`glassgrid-you.rb` — Recommended for Public Tap):**
-   - Compiles **GlassGrid You** locally on the user's Mac directly from the MIT-licensed GitHub release tarball (`https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz`; compute its SHA-256 after pushing `v1.8.0` with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.8.0.tar.gz | shasum -a 256`).
+   - Compiles **GlassGrid You** locally on the user's Mac directly from the MIT-licensed GitHub release tarball (`https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz`; compute its SHA-256 after pushing `v1.9.0` with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.9.0.tar.gz | shasum -a 256`).
    - Preserves **100% of features** from the MIT source tree while **not bypassing** the `$12` Polar checkout for the pre-built, Developer ID–signed, Apple-notarized `.dmg`.
    - Requires Xcode 16+ (Swift 6.0) only — **zero Node.js build dependency** (`SKIP_BUNDLED_PLUGINS=1`) and **100% offline sandbox-clean** thanks to Homebrew's pre-fetched `resource "sparkle"` (`Sparkle.xcframework` `2.10.1`) wired via `GLASSGRID_SPARKLE_LOCAL_PATH=Vendor/Sparkle/Sparkle.xcframework`.
 
 2. **Optional Direct `.dmg` Cask (Maintainer / Private Tap Only):**
-   - **Do NOT publish** a public Cask pointing at `https://updates.glassgridyou.com/GlassGrid-You-1.8.0.dmg` if you intend to keep the signed & notarized `.dmg` gated behind Polar's `$12` one-time checkout (`https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb`).
+   - **Do NOT publish** a public Cask pointing at `https://updates.glassgridyou.com/GlassGrid-You-1.9.0.dmg` if you intend to keep the signed & notarized `.dmg` gated behind Polar's `$12` one-time checkout (`https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb`).
    - Only publish a Cask if you decide to make the signed `.dmg` free/open-access or use a private tap for paying customers.
 
 ## Publishing `ZacharyZell/homebrew-tap`
@@ -49,8 +49,8 @@ If you ever distribute the signed & Apple-notarized `.dmg` publicly via Homebrew
 
 ```ruby
 cask "glassgrid-you" do
-  version "1.8.0"
-  sha256 "e4865ca45b9cc0eb656b37636ac0002c5fb46bcc8d4f5b6596594dafed375aee"
+  version "1.9.0"
+  sha256 "e1fdb8b8552bf25d439ddaf9436a276689047a66492042e538f6782a37b2aee7"
 
   url "https://updates.glassgridyou.com/GlassGrid-You-#{version}.dmg",
       verified: "updates.glassgridyou.com/"

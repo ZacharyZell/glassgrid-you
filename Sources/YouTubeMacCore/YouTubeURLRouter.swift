@@ -8,6 +8,13 @@ public enum GridPickerTargetMode: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 }
 
+extension GridPickerTargetMode {
+    /// Defaults the unified `+` picker to adding a screen while Multiview is active, or opening a new tab in single view.
+    public static func defaultMode(isMultiviewActive: Bool) -> GridPickerTargetMode {
+        isMultiviewActive ? .addToGrid : .newTab
+    }
+}
+
 /// Controls whether a tab applies strict YouTube routing or allows general HTTPS Companion sites in-app.
 public enum TabRoutingMode: String, Codable, Equatable, Hashable, Sendable {
     case youtube

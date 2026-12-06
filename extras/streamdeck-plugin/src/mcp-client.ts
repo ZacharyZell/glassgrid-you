@@ -302,7 +302,7 @@ export class GlassGridMCPClient {
               capabilities: {},
               clientInfo: {
                 name: "com.glassgridyou.streamdeck",
-                version: "1.8.0"
+                version: "1.9.0"
               }
             }
           },

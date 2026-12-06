@@ -6,6 +6,28 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.9.0</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-9-0</sparkle:releaseNotesLink>
+      <pubDate>Sun, 06 Dec 2026 01:06:41 +0000</pubDate>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.9.0</h2>
+        <ul>
+          <li><strong>Single YouTube Search Bar &amp; Split Omnibox (<code>&#8984;L</code> / <code>&#8984;K</code>):</strong> Hides YouTube&rsquo;s redundant web search box when <code>cleanWebChrome</code> is active (keeping Notifications &amp; Account intact) and splits inline URL editing (<code>&#8984;L</code>) from a dedicated <code>&#8984;K</code> Command Palette button.</li>
+          <li><strong>Unified Companion Drawer &amp; Live Chat (<code>&#8984;&#8997;U</code> / <code>&#8984;&#8997;I</code>) + 5-Button Toolbar:</strong> Merges Live Chat into the unified 6-tab Companion Drawer (zero sports polling until enabled), condenses the top-right toolbar to 5 core controls plus a categorized <code>&bull;&bull;&bull;</code> menu with anchored popovers, and clarifies labels as <strong>Video Only</strong> (<code>&#8984;&#8679;B</code>) &amp; <strong>Safari Fallback</strong>.</li>
+          <li><strong>Context-Aware <code>+</code> Picker, 5-Control Multiview Bar &amp; Opt-In Sports Onboarding:</strong> Defaults <code>+</code> to New Tab or Add to Grid automatically, hides the Tab Strip in Multiview behind an <code>N Tabs</code> popover with 5 clean trailing controls, and adds explicit Live Sports &amp; Fantasy opt-in controls in Onboarding and the Companion Drawer.</li>
+          <li><strong>Consolidated <code>Accounts</code> Menu, Grouped Shortcuts &amp; 202 Swift Tests:</strong> Surfaces the profile switcher cleanly once <code>2+</code> profiles are configured, organizes <strong>Settings &rarr; Shortcuts</strong> into 4 groups with reliable tab deep-linking, bundles Stream Deck <code>v1.9.0.0</code> + Raycast <code>v1.9.0</code>, and verifies 202 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.9.0.dmg"
+        sparkle:edSignature="KkoarfrtUjzW+sXcMS2R8qz4la8hh/THVkoMcUEq7n0/dNMSxl8uZK8xJhLkOqD6FCoPWusac7B1sHdxNSMcBg=="
+        length="12055220"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.8.0</title>
       <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-8-0</sparkle:releaseNotesLink>
       <pubDate>Wed, 02 Dec 2026 20:01:42 +0000</pubDate>

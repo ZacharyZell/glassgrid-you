@@ -3624,11 +3624,15 @@ public enum EnhancementScript {
         user-select: none !important;
     }
 
-    /* Clean Web Chrome: remove redundant web left rail, non-persistent guide overlay, left masthead logo gap, voice search, and promos */
+    /* Clean Web Chrome: remove redundant web left rail, non-persistent guide overlay, left masthead logo gap, redundant web search bar, voice search, and promos (leaving #masthead #end Notifications & Account intact) */
     html[data-ytmac-clean-chrome="true"] ytd-mini-guide-renderer,
     html[data-ytmac-clean-chrome="true"] #guide-button,
     html[data-ytmac-clean-chrome="true"] tp-yt-app-drawer#guide,
     html[data-ytmac-clean-chrome="true"] #masthead #start,
+    html[data-ytmac-clean-chrome="true"] #masthead #center,
+    html[data-ytmac-clean-chrome="true"] ytd-masthead #center,
+    html[data-ytmac-clean-chrome="true"] #masthead yt-searchbox,
+    html[data-ytmac-clean-chrome="true"] #masthead ytd-searchbox,
     html[data-ytmac-clean-chrome="true"] #country-code,
     html[data-ytmac-clean-chrome="true"] #voice-search-button,
     html[data-ytmac-clean-chrome="true"] ytd-banner-promo-renderer,
@@ -3642,6 +3646,7 @@ public enum EnhancementScript {
 
     html[data-ytmac-clean-chrome="true"] #masthead #container.ytd-masthead {
         padding-left: 18px !important;
+        justify-content: flex-end !important;
     }
 
     html[data-ytmac-clean-chrome="true"] ytd-app[mini-guide-visible],

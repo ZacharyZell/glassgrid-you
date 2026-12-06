@@ -27,6 +27,7 @@ struct LiveCompanionDrawerView: View {
     @State private var isSpoilerPopoverPresented: Bool = false
     @State private var manualChatTabID: UUID?
     @State private var selectedChatTileTabID: UUID?
+    @State private var chatReloadNonce: Int = 0
     @State private var noteDraft: String = ""
     @State private var loadedNoteVideoID: String = ""
     @State private var loadedNoteVideoTitle: String = ""
@@ -2419,18 +2420,20 @@ struct LiveCompanionDrawerView: View {
 
     @ViewBuilder
     private var chatTabContent: some View {
-        let multiviewChatTargets: [(slot: Int, tab: BrowserTab, chatURL: URL)] = controller.isMultiviewActive
+        let multiviewChatTargets: [(slot: Int, tab: BrowserTab, target: LiveChatTarget, chatURL: URL)] = controller.isMultiviewActive
             ? controller.multiviewTabs.enumerated().compactMap { idx, tileTab in
                 let rawURL = tileTab.pendingLazyURL ?? tileTab.url
-                guard let resolved = CompanionChatURLValidator.chatURL(forStreamURL: rawURL, darkMode: isResolvedDark),
-                      CompanionChatURLValidator.isAllowedChatURL(resolved) else {
+                let title = controller.effectiveTitle(for: tileTab)
+                guard let target = LiveChatURLBuilder.resolveTarget(for: rawURL, title: title),
+                      let resolved = target.chatURL(darkMode: isResolvedDark),
+                      LiveChatURLBuilder.isAllowedChatNavigationURL(resolved) else {
                     return nil
                 }
-                return (slot: idx + 1, tab: tileTab, chatURL: resolved)
+                return (slot: idx + 1, tab: tileTab, target: target, chatURL: resolved)
             }
             : []
 
-        let activeMultiviewTarget: (slot: Int, tab: BrowserTab, chatURL: URL)? = {
+        let activeMultiviewTarget: (slot: Int, tab: BrowserTab, target: LiveChatTarget, chatURL: URL)? = {
             guard multiviewChatTargets.count >= 2 else { return nil }
             if let selectedID = selectedChatTileTabID,
                let matched = multiviewChatTargets.first(where: { $0.tab.id == selectedID }) {
@@ -2445,19 +2448,86 @@ struct LiveCompanionDrawerView: View {
 
         let tab = activeMultiviewTarget?.tab ?? activeTargetTab
         let streamURL = tab.map { $0.pendingLazyURL ?? $0.url }
-        let chatURL = activeMultiviewTarget?.chatURL ?? streamURL.flatMap {
-            CompanionChatURLValidator.chatURL(forStreamURL: $0, darkMode: isResolvedDark)
+        let resolvedTarget: LiveChatTarget? = activeMultiviewTarget?.target ?? tab.flatMap { currentTab in
+            let rawURL = currentTab.pendingLazyURL ?? currentTab.url
+            return LiveChatURLBuilder.resolveTarget(for: rawURL, title: controller.effectiveTitle(for: currentTab))
+        }
+        let chatURL: URL? = activeMultiviewTarget?.chatURL ?? resolvedTarget?.chatURL(darkMode: isResolvedDark).flatMap { url in
+            LiveChatURLBuilder.isAllowedChatNavigationURL(url) ? url : nil
         }
         let isLiveOrTwitch: Bool = {
             guard let tab, let streamURL else { return false }
-            let host = (streamURL.host ?? "").lowercased()
-            let isTwitch = host == "twitch.tv" || host == "www.twitch.tv" || host.hasSuffix(".twitch.tv")
+            let isTwitch = resolvedTarget?.platform == .twitch
             let isYouTubeLive = streamURL.path.hasPrefix("/live/")
                 || (tab.mediaStatus.hasVideo && tab.timeline.duration == 0 && !tab.isLoading)
             return isTwitch || isYouTubeLive
         }()
+        let canLoadChat = tab != nil && chatURL != nil && (isLiveOrTwitch || manualChatTabID == tab?.id)
 
         VStack(spacing: 0) {
+            // Active stream target, Streaming Profile badge, and Reload Chat control
+            HStack(spacing: AppSpacing.xs) {
+                if let target = resolvedTarget {
+                    HStack(spacing: 3) {
+                        Image(systemName: target.platform.symbolName)
+                            .font(AppIconFont.xs(weight: .semibold))
+                            .foregroundStyle(AppleTheme.accentText)
+                        Text(target.platform == .youtube ? "YouTube" : "Twitch")
+                            .font(AppFont.micro(weight: .bold))
+                            .foregroundStyle(AppleTheme.accentText)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(AppleTheme.accentText.opacity(0.14), in: Capsule(style: .continuous))
+                    .fixedSize()
+
+                    Text(target.title.isEmpty ? target.platform.displayName : target.title)
+                        .font(AppFont.caption(weight: .medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else {
+                    Text("Live Chat")
+                        .font(AppFont.caption(weight: .semibold))
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
+
+                Spacer(minLength: AppSpacing.xs)
+
+                HStack(spacing: 3) {
+                    Image(systemName: controller.activeProfile.symbolName)
+                        .font(AppIconFont.xs(weight: .semibold))
+                        .foregroundStyle(AppleTheme.color(hex: controller.activeProfile.accent.hexColor))
+                    Text(controller.activeProfile.name)
+                        .font(AppFont.micro(weight: .semibold))
+                        .foregroundStyle(AppleTheme.textSecondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.primary.opacity(0.06), in: Capsule(style: .continuous))
+                .fixedSize()
+                .help("Active Streaming Profile: \(controller.activeProfile.name)")
+
+                if canLoadChat {
+                    Button {
+                        chatReloadNonce &+= 1
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(AppIconFont.xs(weight: .semibold))
+                            .foregroundStyle(AppleTheme.textSecondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isFrozen)
+                    .help("Reload Chat")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, AppSpacing.xs)
+            Divider().opacity(0.28)
+
             if multiviewChatTargets.count >= 2, let activeMultiviewTarget {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: AppSpacing.xs) {
@@ -2495,14 +2565,15 @@ struct LiveCompanionDrawerView: View {
 
             if let tab,
                let chatURL,
-               CompanionChatURLValidator.isAllowedChatURL(chatURL),
+               LiveChatURLBuilder.isAllowedChatNavigationURL(chatURL),
                (isLiveOrTwitch || manualChatTabID == tab.id) {
                 LazyCompanionChatWebView(
                     url: chatURL,
                     websiteDataStore: controller.activeWebsiteDataStore,
-                    isResolvedDark: isResolvedDark
+                    isResolvedDark: isResolvedDark,
+                    reloadToken: chatReloadNonce
                 )
-                .id("\(controller.activeProfileID.uuidString)|\(chatURL.absoluteString)")
+                .id("\(controller.activeProfileID.uuidString)|\(chatURL.absoluteString)|\(chatReloadNonce)")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .opacity(isFrozen ? 0.7 : 1.0)
                 .allowsHitTesting(!isFrozen)
@@ -2512,17 +2583,17 @@ struct LiveCompanionDrawerView: View {
                         Image(systemName: "bubble.left.and.bubble.right")
                             .font(AppIconFont.hero(weight: .medium))
                             .foregroundStyle(AppleTheme.accentText)
-                        Text("Live Chat Unavailable")
+                        Text("No Active Live Chat")
                             .font(AppFont.callout(weight: .semibold))
                             .multilineTextAlignment(.center)
-                        Text("Focus an active YouTube live stream or Twitch channel to load its popout chat here.")
+                        Text("Open a YouTube live stream or Twitch channel in the focused tab to load its pop-out chat here using your active profile.")
                             .font(AppFont.caption)
                             .foregroundStyle(AppleTheme.textSecondary)
                             .multilineTextAlignment(.center)
 
                         if let tab,
                            let chatURL,
-                           CompanionChatURLValidator.isAllowedChatURL(chatURL) {
+                           LiveChatURLBuilder.isAllowedChatNavigationURL(chatURL) {
                             Button("Load YouTube Live Chat") {
                                 manualChatTabID = tab.id
                             }
@@ -2612,7 +2683,7 @@ struct LiveCompanionDrawerView: View {
             Image(systemName: "scope")
                 .font(AppIconFont.xl(weight: .medium))
                 .foregroundStyle(AppleTheme.accentText)
-            Text("No matched stream")
+            Text("No live game detected")
                 .font(AppFont.callout(weight: .semibold))
             Text("Play a live sports broadcast, pin a game to this tab, or switch back to all leagues.")
                 .font(AppFont.caption)
@@ -2623,7 +2694,7 @@ struct LiveCompanionDrawerView: View {
                 Button {
                     isPinEmptyStatePopoverPresented = true
                 } label: {
-                    Text("Pin game")
+                    Text("Pin Game")
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, AppSpacing.lg)
@@ -2639,7 +2710,7 @@ struct LiveCompanionDrawerView: View {
                 Button {
                     controller.toggleLivePulseStreamFocus()
                 } label: {
-                    Text("Show All")
+                    Text("All Leagues")
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(AppleTheme.accentText)
                         .padding(.horizontal, AppSpacing.lg)
@@ -2702,10 +2773,10 @@ struct LiveCompanionDrawerView: View {
             Image(systemName: tab.symbolName)
                 .font(AppIconFont.hero(weight: .medium))
                 .foregroundStyle(AppleTheme.accentText)
-            Text("Live Pulse Sports is Off")
+            Text("Live Sports & Fantasy is Off")
                 .font(AppFont.callout(weight: .semibold))
                 .multilineTextAlignment(.center)
-            Text("Cookieless ESPN, Sleeper, Kalshi, and Polymarket feeds are opt-in and completely idle until enabled. Switch to Notes or Chat anytime without turning on sports polling.")
+            Text("Cookieless ESPN, Sleeper, Kalshi, and Polymarket feeds stay completely idle until enabled. Switch to Notes or Chat anytime without turning on sports updates.")
                 .font(AppFont.caption)
                 .foregroundStyle(AppleTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -2713,10 +2784,14 @@ struct LiveCompanionDrawerView: View {
             HStack(spacing: AppSpacing.sm) {
                 Button {
                     controller.settings.livePulseEnabled = true
+                    controller.settings.livePulseShowTicker = true
+                    controller.settings.livePulseShowDrawer = true
+                    controller.syncLivePulseVisibilityFromSettings()
                     controller.syncLivePulseStreamSignals()
                     store.reconcileLifecycle()
+                    store.refreshNow()
                 } label: {
-                    Text("Enable Live Pulse")
+                    Text("Enable Live Sports & Fantasy")
                         .font(AppFont.caption(weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, AppSpacing.lg)
@@ -3009,12 +3084,13 @@ private extension View {
 // MARK: - Strictly Lazy Companion Live Chat WebView
 
 /// Isolated `WKWebView` for YouTube Live Chat and Twitch Popout Chat.
-/// Strictly lazy (mounts only when `.chat` is active), enforces `CompanionChatURLValidator`,
+/// Strictly lazy (mounts only when `.chat` is active), enforces `LiveChatURLBuilder.isAllowedChatNavigationURL`,
 /// never touches `TabWebViewHost`, and tears down navigation delegates and content on dismantle.
 private struct LazyCompanionChatWebView: NSViewRepresentable {
     let url: URL
     let websiteDataStore: WKWebsiteDataStore
     let isResolvedDark: Bool
+    let reloadToken: Int
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -3033,7 +3109,8 @@ private struct LazyCompanionChatWebView: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         applyUnderPageColor(to: webView, isDark: isResolvedDark)
 
-        if CompanionChatURLValidator.isAllowedChatURL(url) {
+        context.coordinator.lastReloadToken = reloadToken
+        if LiveChatURLBuilder.isAllowedChatNavigationURL(url) {
             context.coordinator.loadedURL = url
             webView.load(URLRequest(url: url))
         }
@@ -3042,8 +3119,12 @@ private struct LazyCompanionChatWebView: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         applyUnderPageColor(to: webView, isDark: isResolvedDark)
-        guard CompanionChatURLValidator.isAllowedChatURL(url) else { return }
-        if context.coordinator.loadedURL != url {
+        guard LiveChatURLBuilder.isAllowedChatNavigationURL(url) else { return }
+        if context.coordinator.lastReloadToken != reloadToken {
+            context.coordinator.lastReloadToken = reloadToken
+            context.coordinator.loadedURL = url
+            webView.load(URLRequest(url: url))
+        } else if context.coordinator.loadedURL != url {
             context.coordinator.loadedURL = url
             webView.load(URLRequest(url: url))
         }
@@ -3065,6 +3146,7 @@ private struct LazyCompanionChatWebView: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         var loadedURL: URL?
+        var lastReloadToken: Int = 0
 
         func webView(
             _ webView: WKWebView,
@@ -3082,7 +3164,7 @@ private struct LazyCompanionChatWebView: NSViewRepresentable {
             }
 
             if navigationAction.targetFrame?.isMainFrame == true {
-                if CompanionChatURLValidator.isAllowedChatURL(targetURL)
+                if LiveChatURLBuilder.isAllowedChatNavigationURL(targetURL)
                     || targetURL.absoluteString == "about:blank" {
                     decisionHandler(.allow)
                 } else {

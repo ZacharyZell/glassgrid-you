@@ -533,7 +533,7 @@ public enum GlassGridSyncBundleError: Error, LocalizedError, Equatable, Sendable
 /// Pure, bounded encoder, decoder, security validator, and merge engine for `.glassgrid` sync bundles.
 public enum GlassGridSyncBundleCodec {
     public static let currentSchemaVersion = 1
-    public static let currentAppVersion = "1.8.0"
+    public static let currentAppVersion = "1.9.0"
     public static let maxPayloadBytes = 2 * 1024 * 1024
     public static let maxWorkspaces = 16
     public static let maxMultiviewPresets = 32

@@ -109,9 +109,11 @@ struct SidebarView: View {
                 .padding(.top, AppSpacing.xxs)
                 .padding(.bottom, AppSpacing.sm)
 
-                profileSwitcherPill
-                    .padding(.horizontal, AppSpacing.xl)
-                    .padding(.bottom, AppSpacing.md)
+                if StreamingProfileCatalog.shouldShowProfileSwitcher(profiles: controller.settings.streamingProfiles) {
+                    profileSwitcherPill
+                        .padding(.horizontal, AppSpacing.xl)
+                        .padding(.bottom, AppSpacing.md)
+                }
 
                 if controller.settings.resolvedHolidayThemeID != .classic {
                     let palette = controller.settings.activeHolidayPalette
@@ -367,14 +369,38 @@ struct SidebarView: View {
 
                 // Airy Apple-style bottom utility row
                 HStack(spacing: AppSpacing.xs) {
-                    Button {
-                        controller.openSignIn()
+                    Menu {
+                        Button {
+                            controller.openStreamingServicesSetup(step: 2)
+                        } label: {
+                            Label("Streaming Sign-In Hub…", systemImage: "tv")
+                        }
+
+                        Button {
+                            controller.openSignIn()
+                        } label: {
+                            Label("YouTube / Google Sign-In", systemImage: "person.crop.circle")
+                        }
+
+                        Button {
+                            controller.openGoogleAccount()
+                        } label: {
+                            Label("Manage Google Account", systemImage: "globe")
+                        }
+
+                        Divider()
+
+                        Button {
+                            controller.coordinator?.openSettings(tab: .account)
+                        } label: {
+                            Label("Add / Manage Profiles…", systemImage: "person.crop.circle.badge.plus")
+                        }
                     } label: {
                         HStack(spacing: AppSpacing.md) {
                             Image(systemName: "person.crop.circle.fill")
                                 .font(AppIconFont.lg)
                                 .foregroundStyle(AppleTheme.textSecondary)
-                            Text("Account")
+                            Text("Accounts")
                                 .font(AppFont.body(weight: .medium))
                                 .foregroundStyle(Color.primary.opacity(0.88))
                             Spacer()
@@ -387,9 +413,10 @@ struct SidebarView: View {
                         )
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
                     .onHover { isAccountHovered = $0 }
-                    .help("Sign in or switch Google account")
+                    .help("Streaming Sign-In Hub, Google Account & Window Profiles")
 
                     Button {
                         if NSEvent.modifierFlags.contains(.option) {
@@ -528,6 +555,14 @@ struct SidebarView: View {
                         Label(profile.name, systemImage: profile.symbolName)
                     }
                 }
+            }
+
+            Divider()
+
+            Button {
+                controller.coordinator?.openSettings(tab: .account)
+            } label: {
+                Label("Add / Manage Profiles…", systemImage: "person.crop.circle.badge.plus")
             }
         } label: {
             HStack(spacing: AppSpacing.sm) {

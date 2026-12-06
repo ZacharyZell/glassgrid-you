@@ -752,7 +752,7 @@ public enum CommandPaletteEngine {
                         title: "Open \(match.service.name)",
                         subtitle: match.service.homeURLString,
                         systemImage: match.service.symbolName,
-                        badgeText: match.service.requiresStrictDRM ? "Safari DRM" : "Service",
+                        badgeText: match.service.requiresStrictDRM ? "Safari Fallback" : "Service",
                         payload: .openStreamingService(match.service.id)
                     )
                 )

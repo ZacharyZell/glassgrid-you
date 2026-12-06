@@ -40,6 +40,8 @@ struct MainWindowView: View {
     @State private var isSidebarHovered = false
     @State private var isDrawerHovered = false
     @State private var isControlsMenuHovered = false
+    @State private var isCommandPalettePillHovered = false
+    @State private var isCollapsedProfileHovered = false
     @State private var isCompactTabsPopoverPresented = false
     @State private var isCompactMultiviewPopoverPresented = false
     @State private var isHeaderAddPickerPresented = false
@@ -126,7 +128,7 @@ struct MainWindowView: View {
 
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        if !controller.isCompactHeaderActive && shouldShowTabStrip {
+                        if !controller.isCompactHeaderActive && shouldShowTabStrip && !controller.isMultiviewActive {
                             TabStripView(controller: controller)
                                 .zIndex(1)
                                 .opacity(shouldDimCinemaChrome && !isHeaderHovered ? 0.42 : 1.0)
@@ -250,11 +252,6 @@ struct MainWindowView: View {
                     .background(AppleTheme.canvasColor)
 
                     let effectiveDrawerWidth = controller.effectiveLivePulseDrawerWidth()
-                    let effectiveChatDrawerWidth = LiveChatLayout.effectiveWidth(
-                        requested: CGFloat(controller.settings.liveChatDrawerWidth),
-                        windowWidth: controller.windowContentWidth,
-                        isSidebarVisible: controller.isSidebarVisible
-                    )
                     if controller.isLivePulseDrawerVisible,
                        effectiveDrawerWidth >= LivePulseLayout.drawerMinWidth,
                        let livePulseStore = controller.livePulseStore {
@@ -276,30 +273,6 @@ struct MainWindowView: View {
                             isFrozen: controller.hasLiveFullscreenTab
                         )
                         .frame(width: effectiveDrawerWidth)
-                        .opacity(shouldDimCinemaChrome && !isDrawerHovered ? 0.42 : 1.0)
-                        .animation(.easeInOut(duration: 0.22), value: shouldDimCinemaChrome && !isDrawerHovered)
-                        .onHover { isDrawerHovered = $0 }
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                    } else if controller.isLiveChatDrawerVisible,
-                              !controller.hasLiveFullscreenTab,
-                              effectiveChatDrawerWidth >= LiveChatLayout.minWidth {
-                        CompanionDrawerDividerNSView(
-                            currentWidth: effectiveChatDrawerWidth,
-                            isFrozen: controller.hasLiveFullscreenTab,
-                            onDragWidthChanged: { newWidth in
-                                controller.settings.liveChatDrawerWidth = Double(LiveChatLayout.clampWidth(newWidth))
-                            },
-                            onDoubleClickReset: {
-                                controller.settings.liveChatDrawerWidth = Double(LiveChatLayout.defaultWidth)
-                            }
-                        )
-                        .frame(width: LiveChatLayout.dividerWidth)
-
-                        LiveChatDrawerView(
-                            controller: controller,
-                            isFrozen: controller.hasLiveFullscreenTab
-                        )
-                        .frame(width: effectiveChatDrawerWidth)
                         .opacity(shouldDimCinemaChrome && !isDrawerHovered ? 0.42 : 1.0)
                         .animation(.easeInOut(duration: 0.22), value: shouldDimCinemaChrome && !isDrawerHovered)
                         .onHover { isDrawerHovered = $0 }
@@ -418,43 +391,49 @@ struct MainWindowView: View {
             LiquidGlassGroup(spacing: AppSpacing.md) {
                 HStack(spacing: AppSpacing.md) {
                     // Leading Liquid Glass navigation capsule (clears traffic lights cleanly when sidebar is collapsed)
-                    HStack(spacing: AppSpacing.xxs) {
-                        if !controller.isSidebarVisible {
+                    HStack(spacing: AppSpacing.xs) {
+                        HStack(spacing: AppSpacing.xxs) {
+                            if !controller.isSidebarVisible {
+                                AppleIconButton(
+                                    systemImage: "sidebar.leading",
+                                    helpText: "Show Sidebar (⌘⌥S)"
+                                ) {
+                                    controller.toggleSidebar()
+                                }
+                            }
+
                             AppleIconButton(
-                                systemImage: "sidebar.leading",
-                                helpText: "Show Sidebar (⌘⌥S)"
+                                systemImage: "chevron.left",
+                                isDisabled: isSelectedTabPoppedOut || !(controller.selectedTab?.canGoBack ?? false),
+                                helpText: "Back (⌘[)"
                             ) {
-                                controller.toggleSidebar()
+                                controller.selectedTab?.goBack()
+                            }
+
+                            AppleIconButton(
+                                systemImage: "chevron.right",
+                                isDisabled: isSelectedTabPoppedOut || !(controller.selectedTab?.canGoForward ?? false),
+                                helpText: "Forward (⌘])"
+                            ) {
+                                controller.selectedTab?.goForward()
+                            }
+
+                            AppleIconButton(
+                                systemImage: (controller.selectedTab?.isLoading ?? false) ? "xmark" : "arrow.clockwise",
+                                isDisabled: isSelectedTabPoppedOut,
+                                helpText: (controller.selectedTab?.isLoading ?? false) ? "Stop Loading" : "Reload (⌘R)"
+                            ) {
+                                controller.selectedTab?.reloadOrStop()
                             }
                         }
+                        .padding(.horizontal, AppSpacing.xs)
+                        .frame(height: 32)
+                        .appleGlass(in: Capsule(style: .continuous), interactive: true)
 
-                        AppleIconButton(
-                            systemImage: "chevron.left",
-                            isDisabled: isSelectedTabPoppedOut || !(controller.selectedTab?.canGoBack ?? false),
-                            helpText: "Back (⌘[)"
-                        ) {
-                            controller.selectedTab?.goBack()
-                        }
-
-                        AppleIconButton(
-                            systemImage: "chevron.right",
-                            isDisabled: isSelectedTabPoppedOut || !(controller.selectedTab?.canGoForward ?? false),
-                            helpText: "Forward (⌘])"
-                        ) {
-                            controller.selectedTab?.goForward()
-                        }
-
-                        AppleIconButton(
-                            systemImage: (controller.selectedTab?.isLoading ?? false) ? "xmark" : "arrow.clockwise",
-                            isDisabled: isSelectedTabPoppedOut,
-                            helpText: (controller.selectedTab?.isLoading ?? false) ? "Stop Loading" : "Reload (⌘R)"
-                        ) {
-                            controller.selectedTab?.reloadOrStop()
+                        if !controller.isSidebarVisible && StreamingProfileCatalog.shouldShowProfileSwitcher(profiles: controller.settings.streamingProfiles) {
+                            collapsedProfileMenu
                         }
                     }
-                    .padding(.horizontal, AppSpacing.xs)
-                    .frame(height: 32)
-                    .appleGlass(in: Capsule(style: .continuous), interactive: true)
                     .padding(
                         .leading,
                         WindowChromeLayout.collapsedNavLeadingPadding(
@@ -498,7 +477,7 @@ struct MainWindowView: View {
                                 }
                             }
 
-                            if !isCompact && !shouldShowTabStrip {
+                            if !isCompact && !shouldShowTabStrip && !controller.isMultiviewActive {
                                 headerAddButton(standaloneGlass: false)
                             }
 
@@ -509,17 +488,6 @@ struct MainWindowView: View {
                                 helpText: controller.isMultiviewActive ? "Exit Multiview (⌘⇧G)" : "Multiview — Watch Up to 4 Streams (⌘⇧G)"
                             ) {
                                 controller.toggleMultiview()
-                            }
-
-                            if !foldSecondaryControls {
-                                AppleIconButton(
-                                    systemImage: controller.nowPlayingStatus.isPiP ? "pip.exit" : "pip.enter",
-                                    isActive: controller.nowPlayingStatus.isPiP,
-                                    isDisabled: !controller.nowPlayingStatus.hasVideo,
-                                    helpText: "Picture in Picture (⌘⇧P)"
-                                ) {
-                                    controller.togglePictureInPicture()
-                                }
                             }
 
                             AppleIconButton(
@@ -533,65 +501,10 @@ struct MainWindowView: View {
                                 controller.toggleMiniPlayer()
                             }
 
-                            if !isCompact && !foldSecondaryControls {
-                                AppleIconButton(
-                                    systemImage: "captions.bubble",
-                                    isActive: isTranscriptPopoverPresented,
-                                    isDisabled: controller.hasLiveFullscreenTab || !(controller.selectedTab?.mediaStatus.hasVideo ?? false),
-                                    helpText: "Transcript"
-                                ) {
-                                    isTranscriptPopoverPresented.toggle()
-                                }
-                                .popover(isPresented: $isTranscriptPopoverPresented, arrowEdge: .bottom) {
-                                    transcriptPopoverContent
-                                }
-
-                                AppleIconButton(
-                                    systemImage: "bookmark",
-                                    isActive: isBookmarksPopoverPresented,
-                                    isDisabled: controller.hasLiveFullscreenTab,
-                                    helpText: "Timestamp Bookmarks (⌘⇧K)"
-                                ) {
-                                    isBookmarksPopoverPresented.toggle()
-                                }
-                                .popover(isPresented: $isBookmarksPopoverPresented, arrowEdge: .bottom) {
-                                    bookmarksPopoverContent
-                                }
-                            }
-
-                            if !foldSecondaryControls {
-                                AppleIconButton(
-                                    systemImage: "airplayvideo",
-                                    isActive: controller.isAirPlayActive || controller.isAirPlayPopoverPresented,
-                                    isDisabled: controller.hasLiveFullscreenTab,
-                                    helpText: "AirPlay & TV Displays"
-                                ) {
-                                    controller.openAirPlayPopover()
-                                }
-                                .popover(isPresented: $controller.isAirPlayPopoverPresented, arrowEdge: .bottom) {
-                                    AirPlayPopoverView(
-                                        controller: controller,
-                                        onDismiss: { controller.isAirPlayPopoverPresented = false }
-                                    )
-                                    .environment(\.font, AppFont.body)
-                                }
-                            }
-
-                            if !foldSecondaryControls {
-                                AppleIconButton(
-                                    systemImage: controller.isLiveChatDrawerVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right",
-                                    isActive: controller.isLiveChatDrawerVisible,
-                                    isDisabled: controller.hasLiveFullscreenTab,
-                                    helpText: "Toggle Live Chat (⌘⌥U)"
-                                ) {
-                                    controller.toggleLiveChatDrawer()
-                                }
-                            }
-
                             AppleIconButton(
                                 systemImage: controller.settings.livePulseEnabled
                                     ? (controller.isLivePulseDrawerVisible ? "sportscourt.fill" : "sportscourt")
-                                    : (controller.isLivePulseDrawerVisible ? "sidebar.right" : "note.text"),
+                                    : "sidebar.right",
                                 isActive: controller.isLivePulseDrawerVisible || (controller.settings.livePulseEnabled && controller.isLivePulseTickerRendered),
                                 isDisabled: controller.hasLiveFullscreenTab,
                                 helpText: controller.settings.livePulseEnabled
@@ -624,24 +537,20 @@ struct MainWindowView: View {
                                 controller.toggleCompactHeaderMode()
                             }
 
-                            if isCompact || foldSecondaryControls {
-                                controlsMenu
-                                    .popover(isPresented: $controller.isAirPlayPopoverPresented, arrowEdge: .bottom) {
-                                        AirPlayPopoverView(
-                                            controller: controller,
-                                            onDismiss: { controller.isAirPlayPopoverPresented = false }
-                                        )
-                                        .environment(\.font, AppFont.body)
-                                    }
-                                    .popover(isPresented: $isTranscriptPopoverPresented, arrowEdge: .bottom) {
-                                        transcriptPopoverContent
-                                    }
-                                    .popover(isPresented: $isBookmarksPopoverPresented, arrowEdge: .bottom) {
-                                        bookmarksPopoverContent
-                                    }
-                            } else {
-                                controlsMenu
-                            }
+                            controlsMenu
+                                .popover(isPresented: $controller.isAirPlayPopoverPresented, arrowEdge: .bottom) {
+                                    AirPlayPopoverView(
+                                        controller: controller,
+                                        onDismiss: { controller.isAirPlayPopoverPresented = false }
+                                    )
+                                    .environment(\.font, AppFont.body)
+                                }
+                                .popover(isPresented: $isTranscriptPopoverPresented, arrowEdge: .bottom) {
+                                    transcriptPopoverContent
+                                }
+                                .popover(isPresented: $isBookmarksPopoverPresented, arrowEdge: .bottom) {
+                                    bookmarksPopoverContent
+                                }
                         }
                         .padding(.horizontal, AppSpacing.xs)
                         .frame(height: 32)
@@ -678,6 +587,70 @@ struct MainWindowView: View {
             }
         )
         .youtubeURLDropTarget(controller: controller)
+    }
+
+    @ViewBuilder
+    private var collapsedProfileMenu: some View {
+        let activeProfile = controller.activeProfile
+        let profileAccent = AppleTheme.color(hex: activeProfile.accent.hexColor)
+        let profiles = controller.settings.streamingProfiles
+
+        Menu {
+            Section("Switch Window Profile") {
+                ForEach(profiles) { profile in
+                    Button {
+                        _ = controller.switchProfile(to: profile.id)
+                    } label: {
+                        if profile.id == activeProfile.id {
+                            Label(profile.name, systemImage: "checkmark")
+                        } else {
+                            Label(profile.name, systemImage: profile.symbolName)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Menu("New Window in Profile") {
+                ForEach(profiles) { profile in
+                    Button {
+                        controller.coordinator?.openNewWindow(
+                            profileID: profile.id,
+                            initialURL: nil,
+                            serviceID: nil
+                        )
+                    } label: {
+                        Label(profile.name, systemImage: profile.symbolName)
+                    }
+                }
+            }
+
+            Divider()
+
+            Button {
+                controller.coordinator?.openSettings(tab: .account)
+            } label: {
+                Label("Add / Manage Profiles…", systemImage: "person.crop.circle.badge.plus")
+            }
+        } label: {
+            Image(systemName: activeProfile.symbolName)
+                .font(AppIconFont.sm(weight: .semibold))
+                .foregroundStyle(profileAccent)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(profileAccent.opacity(isCollapsedProfileHovered ? 0.20 : 0.12))
+                )
+                .contentShape(Circle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .frame(width: 32, height: 32)
+        .appleGlass(in: Circle(), interactive: true)
+        .disabled(controller.hasLiveFullscreenTab)
+        .onHover { isCollapsedProfileHovered = $0 }
+        .help("Streaming Profile: \(activeProfile.name) — Switch or manage profiles")
     }
 
     @ViewBuilder
@@ -743,7 +716,9 @@ struct MainWindowView: View {
         let button = AppleIconButton(
             systemImage: "plus",
             isActive: isHeaderAddPickerPresented,
-            helpText: "Add to Grid, Open Service, or New Tab (⌘T)"
+            helpText: controller.isMultiviewActive
+                ? "Add Screen to Multiview or New Tab (⌘T)"
+                : "New Tab or Open Service (⌘T)"
         ) {
             isHeaderAddPickerPresented.toggle()
         }
@@ -760,9 +735,10 @@ struct MainWindowView: View {
         .popover(isPresented: $isHeaderAddPickerPresented, arrowEdge: .bottom) {
             AddScreenServicePickerPopover(
                 controller: controller,
-                initialMode: .addToGrid,
+                initialMode: GridPickerTargetMode.defaultMode(isMultiviewActive: controller.isMultiviewActive),
                 onDismiss: { isHeaderAddPickerPresented = false }
             )
+            .id(controller.isMultiviewActive)
             .environment(\.font, AppFont.body)
         }
     }
@@ -956,7 +932,7 @@ struct MainWindowView: View {
             let showCleanBoxAction = controller.settings.cleanBoxStreamingPlayers
                 && (tab.mediaStatus.isCleanBoxActive || tab.isCleanBoxBypassed)
             if showCleanBoxAction {
-                Button(tab.isCleanBoxBypassed ? "Clean-Box Video" : "Show Full Page") {
+                Button(tab.isCleanBoxBypassed ? "Video Only" : "Show Full Page") {
                     controller.toggleCleanBox(forTabID: tab.id)
                 }
             }
@@ -1128,7 +1104,7 @@ struct MainWindowView: View {
                     HStack(spacing: AppSpacing.xs) {
                         Image(systemName: isCleanActive ? "rectangle.expand.diagonal" : "rectangle.inset.filled")
                             .font(AppIconFont.sm(weight: .semibold))
-                        Text(isCleanActive ? "Full Page" : "Clean-Box")
+                        Text(isCleanActive ? "Full Page" : "Video Only")
                             .font(AppFont.callout(weight: .semibold))
                     }
                     .padding(.horizontal, AppSpacing.lg)
@@ -1147,7 +1123,7 @@ struct MainWindowView: View {
                 .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
-            .help(isCleanActive ? "Show Full Service Page (⌘⇧B)" : "Restore Clean-Box Video Player (⌘⇧B)")
+            .help(isCleanActive ? "Show Full Service Page (⌘⇧B)" : "Switch to Video Only Player (⌘⇧B)")
         }
     }
 
@@ -1158,7 +1134,7 @@ struct MainWindowView: View {
         } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: controller.focusModeActive ? "eye.slash.fill" : "sparkles")
+                    Image(systemName: controller.focusModeActive ? "eye.slash.fill" : "eye.slash")
                         .font(AppIconFont.sm(weight: .semibold))
                     if controller.focusModeActive {
                         Text("Focus")
@@ -1167,7 +1143,7 @@ struct MainWindowView: View {
                 }
                 .padding(.horizontal, controller.focusModeActive ? AppSpacing.lg : AppSpacing.md)
 
-                Image(systemName: controller.focusModeActive ? "eye.slash.fill" : "sparkles")
+                Image(systemName: controller.focusModeActive ? "eye.slash.fill" : "eye.slash")
                     .font(AppIconFont.sm(weight: .semibold))
                     .padding(.horizontal, AppSpacing.md)
             }
@@ -1256,67 +1232,91 @@ struct MainWindowView: View {
                         .strokeBorder(AppleTheme.accentText.opacity(0.65), lineWidth: 1.2)
                 )
             } else {
-                Button {
-                    activateOmniboxForSearch(clearInput: isSelectedTabOnHome)
-                } label: {
-                    HStack(spacing: AppSpacing.sm) {
-                        if let selectedSlot {
-                            Text("\(selectedSlot)")
-                                .font(AppFont.micro(weight: .bold, tabular: true))
-                                .foregroundStyle(isSelectedMultiviewAudio ? .white : .primary)
-                                .frame(width: 16, height: 16)
-                                .background(
-                                    Circle()
-                                        .fill(isSelectedMultiviewAudio ? AppleTheme.accentFill : Color.primary.opacity(0.12))
-                                )
-                        }
+                HStack(spacing: AppSpacing.xs) {
+                    Button {
+                        activateOmniboxForSearch(clearInput: isSelectedTabOnHome)
+                    } label: {
+                        HStack(spacing: AppSpacing.sm) {
+                            if let selectedSlot {
+                                Text("\(selectedSlot)")
+                                    .font(AppFont.micro(weight: .bold, tabular: true))
+                                    .foregroundStyle(isSelectedMultiviewAudio ? .white : .primary)
+                                    .frame(width: 16, height: 16)
+                                    .background(
+                                        Circle()
+                                            .fill(isSelectedMultiviewAudio ? AppleTheme.accentFill : Color.primary.opacity(0.12))
+                                    )
+                            }
 
-                        if selectedMedia?.isPlaying == true {
-                            Image(systemName: selectedMedia?.isMuted == true ? "speaker.slash.fill" : "waveform")
-                                .font(AppIconFont.md(weight: .semibold))
-                                .foregroundStyle(selectedMedia?.isMuted == true ? AppleTheme.textSecondary : AppleTheme.accentText)
-                        } else {
-                            Image(systemName: "magnifyingglass")
-                                .font(AppIconFont.md(weight: .medium))
-                                .foregroundStyle(AppleTheme.textSecondary)
-                        }
+                            if selectedMedia?.isPlaying == true {
+                                Image(systemName: selectedMedia?.isMuted == true ? "speaker.slash.fill" : "waveform")
+                                    .font(AppIconFont.md(weight: .semibold))
+                                    .foregroundStyle(selectedMedia?.isMuted == true ? AppleTheme.textSecondary : AppleTheme.accentText)
+                            } else {
+                                Image(systemName: "magnifyingglass")
+                                    .font(AppIconFont.md(weight: .medium))
+                                    .foregroundStyle(AppleTheme.textSecondary)
+                            }
 
-                        Text(displayLabel)
-                            .font(AppFont.body(weight: isSelectedTabOnHome ? .regular : .medium))
-                            .foregroundStyle(isSelectedTabOnHome ? AppleTheme.textSecondary : Color.primary.opacity(0.9))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            Text(displayLabel)
+                                .font(AppFont.body(weight: isSelectedTabOnHome ? .regular : .medium))
+                                .foregroundStyle(isSelectedTabOnHome ? AppleTheme.textSecondary : Color.primary.opacity(0.9))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
 
-                        if selectedMedia?.isHDR == true {
-                            AppleHDRBadge()
-                        }
+                            if selectedMedia?.isHDR == true {
+                                AppleHDRBadge()
+                            }
 
-                        if let rateText = selectedMedia?.formattedPlaybackRate {
-                            AppleSpeedBadge(rateText: rateText)
-                        }
+                            if let rateText = selectedMedia?.formattedPlaybackRate {
+                                AppleSpeedBadge(rateText: rateText)
+                            }
 
-                        if isPillHovered {
-                            Text("⌘K")
-                                .font(AppFont.micro(weight: .medium, tabular: true))
-                                .foregroundStyle(AppleTheme.textSecondary)
-                                .padding(.horizontal, AppSpacing.xs)
-                                .padding(.vertical, AppSpacing.xxs)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(Color.primary.opacity(0.08))
-                                )
+                            if isPillHovered {
+                                Text("⌘L")
+                                    .font(AppFont.micro(weight: .medium, tabular: true))
+                                    .foregroundStyle(AppleTheme.textSecondary)
+                                    .padding(.horizontal, AppSpacing.xs)
+                                    .padding(.vertical, AppSpacing.xxs)
+                                    .background(
+                                        Capsule(style: .continuous)
+                                            .fill(Color.primary.opacity(0.08))
+                                    )
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 32)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.leading, selectedSlot != nil ? AppSpacing.sm : AppSpacing.lg)
-                    .padding(.trailing, AppSpacing.lg)
-                    .frame(height: 32)
-                    .frame(minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth)
-                    .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                    .contentShape(Capsule(style: .continuous))
+                    .buttonStyle(.plain)
+                    .help("Search or Edit URL (⌘L)")
+
+                    Button {
+                        controller.toggleCommandPalette()
+                    } label: {
+                        Text("⌘K")
+                            .font(AppFont.micro(weight: .semibold, tabular: true))
+                            .foregroundStyle(isCommandPalettePillHovered ? Color.primary : AppleTheme.textSecondary)
+                            .padding(.horizontal, AppSpacing.sm)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(isCommandPalettePillHovered ? 0.14 : 0.08))
+                            )
+                            .minHitTarget(24, shape: Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(controller.anyTabInFullscreen)
+                    .onHover { isCommandPalettePillHovered = $0 }
+                    .help("Command Palette & Search (⌘K)")
                 }
-                .buttonStyle(.plain)
+                .padding(.leading, selectedSlot != nil ? AppSpacing.sm : AppSpacing.lg)
+                .padding(.trailing, AppSpacing.sm)
+                .frame(height: 32)
+                .frame(minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth)
+                .appleGlass(in: Capsule(style: .continuous), interactive: true)
+                .contentShape(Capsule(style: .continuous))
                 .onHover { isPillHovered = $0 }
-                .help("Edit URL (⌘L) · Command Palette & Search (⌘K)")
             }
         }
     }
@@ -1327,338 +1327,353 @@ struct MainWindowView: View {
         let hasVideo = controller.nowPlayingStatus.hasVideo
 
         Menu {
-            Button {
-                controller.toggleMultiview()
-            } label: {
-                Label(
-                    controller.isMultiviewActive ? "Exit Multiview" : "Enter Multiview (Up to 4 Streams)",
-                    systemImage: controller.isMultiviewActive ? "rectangle" : "square.grid.2x2"
-                )
-            }
-
-            Button {
-                controller.openYouTubeTVInMultiview()
-            } label: {
-                Label("Open YouTube TV in Multiview", systemImage: "tv")
-            }
-            .disabled(controller.isMultiviewActive && !controller.canAddMultiviewTile)
-
-            Button {
-                controller.toggleCompactHeaderMode()
-            } label: {
-                Label(
-                    controller.isCompactHeaderActive ? "Expand Header Bars" : "Minimize Header to 1 Row",
-                    systemImage: controller.isCompactHeaderActive ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
-                )
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Button {
-                controller.togglePictureInPicture()
-            } label: {
-                Label(
-                    controller.nowPlayingStatus.isPiP ? "Exit Picture in Picture" : "Picture in Picture",
-                    systemImage: controller.nowPlayingStatus.isPiP ? "pip.exit" : "pip.enter"
-                )
-            }
-            .disabled(!hasVideo)
-
-            Button {
-                controller.openAirPlayPopover()
-            } label: {
-                Label("AirPlay & TV Displays…", systemImage: "airplayvideo")
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Divider()
-
-            Button {
-                controller.toggleLivePulseTicker()
-            } label: {
-                Label(
-                    controller.isLivePulseTickerRendered ? "Hide Live Pulse Ticker" : "Show Live Pulse Ticker",
-                    systemImage: controller.isLivePulseTickerRendered ? "waveform.path.ecg.rectangle.fill" : "waveform.path.ecg.rectangle"
-                )
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Button {
-                controller.toggleLivePulseDrawer()
-            } label: {
-                Label(
-                    controller.isLivePulseDrawerVisible ? "Hide Live Pulse Drawer" : "Show Live Pulse Drawer",
-                    systemImage: controller.isLivePulseDrawerVisible ? "sportscourt.fill" : "sportscourt"
-                )
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Button {
-                controller.toggleLiveChatDrawer()
-            } label: {
-                Label(
-                    controller.isLiveChatDrawerVisible ? "Hide Live Chat" : "Show Live Chat",
-                    systemImage: controller.isLiveChatDrawerVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
-                )
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Divider()
-
-            Button {
-                controller.toggleAlwaysOnTop()
-            } label: {
-                Label(
-                    controller.alwaysOnTop ? "Always on Top: On" : "Always on Top",
-                    systemImage: controller.alwaysOnTop ? "pin.fill" : "pin"
-                )
-            }
-
-            Button {
-                controller.toggleTheaterMode()
-            } label: {
-                Label("Toggle Theater Mode", systemImage: "rectangle.expand.vertical")
-            }
-
-            Toggle(
-                "Auto Pop-Up Mini-Player on Leave",
-                isOn: Binding(
-                    get: { controller.settings.autoMiniPlayerOnLeave },
-                    set: { controller.settings.autoMiniPlayerOnLeave = $0 }
-                )
-            )
-
-            Divider()
-
-            Menu("Appearance") {
-                ForEach(AppAppearance.allCases) { mode in
-                    Button {
-                        controller.setAppearance(mode)
-                    } label: {
-                        if controller.settings.appearance == mode {
-                            Label(mode.title, systemImage: "checkmark")
-                        } else {
-                            Text(mode.title)
-                        }
-                    }
-                }
-            }
-
-            let calendarHolidayPalette = HolidayThemeCatalog.palette(for: controller.settings.calendarHolidayThemeID)
-            Menu("Holiday Theme") {
+            Section("Window & Layout") {
                 Button {
-                    controller.setHolidayThemeSelection(.auto)
+                    controller.toggleMultiview()
                 } label: {
-                    let autoTitle = "Auto (\(calendarHolidayPalette.shortName))"
-                    if controller.settings.holidayThemeSelection == .auto {
-                        Label(autoTitle, systemImage: "checkmark")
-                    } else {
-                        Text(autoTitle)
+                    Label(
+                        controller.isMultiviewActive ? "Exit Multiview" : "Enter Multiview (Up to 4 Streams)",
+                        systemImage: controller.isMultiviewActive ? "rectangle" : "square.grid.2x2"
+                    )
+                }
+
+                Button {
+                    controller.openYouTubeTVInMultiview()
+                } label: {
+                    Label("Open YouTube TV in Multiview", systemImage: "tv")
+                }
+                .disabled(controller.isMultiviewActive && !controller.canAddMultiviewTile)
+
+                Button {
+                    controller.toggleCompactHeaderMode()
+                } label: {
+                    Label(
+                        controller.isCompactHeaderActive ? "Expand Header Bars" : "Minimize Header to 1 Row",
+                        systemImage: controller.isCompactHeaderActive ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
+                    )
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Button {
+                    controller.toggleAlwaysOnTop()
+                } label: {
+                    Label(
+                        controller.alwaysOnTop ? "Always on Top: On" : "Always on Top",
+                        systemImage: controller.alwaysOnTop ? "pin.fill" : "pin"
+                    )
+                }
+
+                Button {
+                    controller.toggleTheaterMode()
+                } label: {
+                    Label("Toggle Theater Mode", systemImage: "rectangle.expand.vertical")
+                }
+            }
+
+            Section("Viewing & Cast") {
+                Button {
+                    controller.togglePictureInPicture()
+                } label: {
+                    Label(
+                        controller.nowPlayingStatus.isPiP ? "Exit Picture in Picture" : "Picture in Picture",
+                        systemImage: controller.nowPlayingStatus.isPiP ? "pip.exit" : "pip.enter"
+                    )
+                }
+                .disabled(!hasVideo)
+
+                Button {
+                    Task { @MainActor in
+                        controller.openAirPlayPopover()
+                    }
+                } label: {
+                    Label("AirPlay & TV Displays…", systemImage: "airplayvideo")
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Toggle(
+                    "Auto Pop-Up Mini-Player on Leave",
+                    isOn: Binding(
+                        get: { controller.settings.autoMiniPlayerOnLeave },
+                        set: { controller.settings.autoMiniPlayerOnLeave = $0 }
+                    )
+                )
+            }
+
+            Section("Companion & Tools") {
+                Button {
+                    controller.toggleLivePulseTicker()
+                } label: {
+                    Label(
+                        controller.isLivePulseTickerRendered ? "Hide Live Pulse Ticker" : "Show Live Pulse Ticker",
+                        systemImage: controller.isLivePulseTickerRendered ? "waveform.path.ecg.rectangle.fill" : "waveform.path.ecg.rectangle"
+                    )
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Button {
+                    controller.toggleLivePulseDrawer()
+                } label: {
+                    Label(
+                        controller.settings.livePulseEnabled
+                            ? (controller.isLivePulseDrawerVisible ? "Hide Live Pulse Drawer" : "Show Live Pulse Drawer")
+                            : (controller.isLivePulseDrawerVisible ? "Hide Companion Drawer" : "Show Companion Drawer"),
+                        systemImage: controller.settings.livePulseEnabled
+                            ? (controller.isLivePulseDrawerVisible ? "sportscourt.fill" : "sportscourt")
+                            : "sidebar.right"
+                    )
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Button {
+                    controller.toggleLiveChatDrawer()
+                } label: {
+                    Label(
+                        controller.isLiveChatDrawerVisible ? "Hide Live Chat" : "Show Live Chat",
+                        systemImage: controller.isLiveChatDrawerVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
+                    )
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Button {
+                    controller.openCompanionDrawerNotes()
+                } label: {
+                    Label("Open Notes & Transcript", systemImage: "note.text")
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+
+                Button {
+                    Task { @MainActor in
+                        isTranscriptPopoverPresented = true
+                    }
+                } label: {
+                    Label("Transcript…", systemImage: "captions.bubble")
+                }
+                .disabled(controller.hasLiveFullscreenTab || !hasVideo)
+
+                Button {
+                    Task { @MainActor in
+                        isBookmarksPopoverPresented = true
+                    }
+                } label: {
+                    Label("Timestamp Bookmarks…", systemImage: "bookmark")
+                }
+                .disabled(controller.hasLiveFullscreenTab)
+            }
+
+            Section("Playback") {
+                Menu("Playback Speed") {
+                    Button("Increase Speed (+0.1×)") {
+                        controller.stepPlaybackRate(by: 0.1)
+                    }
+                    .disabled(!hasVideo)
+
+                    Button("Decrease Speed (−0.1×)") {
+                        controller.stepPlaybackRate(by: -0.1)
+                    }
+                    .disabled(!hasVideo)
+
+                    Button("Reset Speed (1×)") {
+                        controller.resetPlaybackRate()
+                    }
+                    .disabled(!hasVideo)
+
+                    Divider()
+
+                    ForEach([0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0], id: \.self) { rate in
+                        let isCurrent = hasVideo && abs(activeRate - rate) < 0.02
+                        Button {
+                            controller.setPlaybackRate(rate)
+                        } label: {
+                            if isCurrent {
+                                Label(MediaStatus.formatPlaybackRate(rate), systemImage: "checkmark")
+                            } else {
+                                Text(MediaStatus.formatPlaybackRate(rate))
+                            }
+                        }
+                        .disabled(!hasVideo)
                     }
                 }
 
-                Divider()
+                Menu("Precision Playback") {
+                    Button("Set Loop Start (A)") { controller.setABLoopStart() }
+                        .disabled(!hasVideo)
+                    Button("Set Loop End (B)") { controller.setABLoopEnd() }
+                        .disabled(!hasVideo)
+                    Button(controller.activeABLoop.isEnabled ? "Disable A-B Loop" : "Enable A-B Loop") {
+                        controller.toggleABLoop()
+                    }
+                    .disabled(!controller.activeABLoop.isComplete)
+                    Button("Clear A-B Loop") { controller.clearABLoop() }
+                        .disabled(controller.activeABLoop.startSeconds == nil && controller.activeABLoop.endSeconds == nil)
 
-                ForEach(HolidayThemeSelection.allCases.filter { $0 != .auto }) { selection in
-                    Button {
-                        controller.setHolidayThemeSelection(selection)
-                    } label: {
-                        if controller.settings.holidayThemeSelection == selection {
-                            Label(selection.title, systemImage: "checkmark")
-                        } else {
-                            Text(selection.title)
+                    Divider()
+
+                    Button("Step Frame Backward (−1f)") { controller.stepFrame(forward: false) }
+                        .disabled(!hasVideo || !controller.canApplyAspectFill)
+                    Button("Step Frame Forward (+1f)") { controller.stepFrame(forward: true) }
+                        .disabled(!hasVideo || !controller.canApplyAspectFill)
+                    Button(controller.isAspectFillActive ? "Disable 21:9 Aspect Fill" : "Enable 21:9 Aspect Fill") {
+                        controller.toggleAspectFill()
+                    }
+                    .disabled(!hasVideo || !controller.canApplyAspectFill)
+
+                    if let highlight = controller.currentHighlightSegment {
+                        Divider()
+                        Button("Jump to Highlight (\(MediaState.formatTime(highlight.start)))") {
+                            controller.jumpToHighlight()
                         }
                     }
                 }
+            }
 
-                Divider()
-
-                Menu("Ambient Effects") {
-                    ForEach(HolidayEffectsIntensity.allCases) { intensity in
+            Section("Appearance & Web Cleanup") {
+                Menu("Appearance") {
+                    ForEach(AppAppearance.allCases) { mode in
                         Button {
-                            controller.setHolidayEffectsIntensity(intensity)
+                            controller.setAppearance(mode)
                         } label: {
-                            if controller.settings.holidayEffectsIntensity == intensity {
-                                Label(intensity.title, systemImage: "checkmark")
+                            if controller.settings.appearance == mode {
+                                Label(mode.title, systemImage: "checkmark")
                             } else {
-                                Text(intensity.title)
+                                Text(mode.title)
                             }
                         }
                     }
                 }
-            }
 
-            Divider()
-
-            Toggle(
-                "Hide YouTube Shorts",
-                isOn: Binding(
-                    get: { controller.settings.hideShorts },
-                    set: { controller.settings.hideShorts = $0 }
-                )
-            )
-            Toggle(
-                "Clean Web Chrome",
-                isOn: Binding(
-                    get: { controller.settings.cleanWebChrome },
-                    set: { controller.settings.cleanWebChrome = $0 }
-                )
-            )
-            Toggle(
-                "Clean-Box Service Players",
-                isOn: Binding(
-                    get: { controller.settings.cleanBoxStreamingPlayers },
-                    set: { controller.settings.cleanBoxStreamingPlayers = $0 }
-                )
-            )
-            Toggle(
-                "Hide Top Web Header",
-                isOn: Binding(
-                    get: { controller.settings.hideWebHeader },
-                    set: { controller.settings.hideWebHeader = $0 }
-                )
-            )
-
-            Menu("Playback Speed") {
-                Button("Increase Speed (+0.1×)") {
-                    controller.stepPlaybackRate(by: 0.1)
-                }
-                .disabled(!hasVideo)
-
-                Button("Decrease Speed (−0.1×)") {
-                    controller.stepPlaybackRate(by: -0.1)
-                }
-                .disabled(!hasVideo)
-
-                Button("Reset Speed (1×)") {
-                    controller.resetPlaybackRate()
-                }
-                .disabled(!hasVideo)
-
-                Divider()
-
-                ForEach([0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0], id: \.self) { rate in
-                    let isCurrent = hasVideo && abs(activeRate - rate) < 0.02
+                let calendarHolidayPalette = HolidayThemeCatalog.palette(for: controller.settings.calendarHolidayThemeID)
+                Menu("Holiday Theme") {
                     Button {
-                        controller.setPlaybackRate(rate)
+                        controller.setHolidayThemeSelection(.auto)
                     } label: {
-                        if isCurrent {
-                            Label(MediaStatus.formatPlaybackRate(rate), systemImage: "checkmark")
+                        let autoTitle = "Auto (\(calendarHolidayPalette.shortName))"
+                        if controller.settings.holidayThemeSelection == .auto {
+                            Label(autoTitle, systemImage: "checkmark")
                         } else {
-                            Text(MediaStatus.formatPlaybackRate(rate))
+                            Text(autoTitle)
                         }
                     }
-                    .disabled(!hasVideo)
+
+                    Divider()
+
+                    ForEach(HolidayThemeSelection.allCases.filter { $0 != .auto }) { selection in
+                        Button {
+                            controller.setHolidayThemeSelection(selection)
+                        } label: {
+                            if controller.settings.holidayThemeSelection == selection {
+                                Label(selection.title, systemImage: "checkmark")
+                            } else {
+                                Text(selection.title)
+                            }
+                        }
+                    }
+
+                    Divider()
+
+                    Menu("Ambient Effects") {
+                        ForEach(HolidayEffectsIntensity.allCases) { intensity in
+                            Button {
+                                controller.setHolidayEffectsIntensity(intensity)
+                            } label: {
+                                if controller.settings.holidayEffectsIntensity == intensity {
+                                    Label(intensity.title, systemImage: "checkmark")
+                                } else {
+                                    Text(intensity.title)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Menu("Web Cleanup") {
+                    Toggle(
+                        "Hide YouTube Shorts",
+                        isOn: Binding(
+                            get: { controller.settings.hideShorts },
+                            set: { controller.settings.hideShorts = $0 }
+                        )
+                    )
+                    Toggle(
+                        "Clean Web Chrome",
+                        isOn: Binding(
+                            get: { controller.settings.cleanWebChrome },
+                            set: { controller.settings.cleanWebChrome = $0 }
+                        )
+                    )
+                    Toggle(
+                        "Video Only Service Players",
+                        isOn: Binding(
+                            get: { controller.settings.cleanBoxStreamingPlayers },
+                            set: { controller.settings.cleanBoxStreamingPlayers = $0 }
+                        )
+                    )
+                    Toggle(
+                        "Hide Top Web Header",
+                        isOn: Binding(
+                            get: { controller.settings.hideWebHeader },
+                            set: { controller.settings.hideWebHeader = $0 }
+                        )
+                    )
                 }
             }
 
-            Menu("Precision Playback") {
-                Button("Set Loop Start (A)") { controller.setABLoopStart() }
-                    .disabled(!hasVideo)
-                Button("Set Loop End (B)") { controller.setABLoopEnd() }
-                    .disabled(!hasVideo)
-                Button(controller.activeABLoop.isEnabled ? "Disable A-B Loop" : "Enable A-B Loop") {
-                    controller.toggleABLoop()
+            Section("Share & Page") {
+                Button(controller.isCurrentPagePinned ? "Unpin Page" : "Pin Page to Sidebar") {
+                    controller.togglePinCurrentPage()
                 }
-                .disabled(!controller.activeABLoop.isComplete)
-                Button("Clear A-B Loop") { controller.clearABLoop() }
-                    .disabled(controller.activeABLoop.startSeconds == nil && controller.activeABLoop.endSeconds == nil)
+                Button("Copy Video / Page Link") {
+                    controller.copyCurrentURL()
+                }
+                Button("Copy Link at Current Time") {
+                    controller.copyCurrentURLAtTime()
+                }
+                .disabled(!hasVideo)
+
+                Menu("Share & Frame Capture") {
+                    Button {
+                        controller.copyVideoFrame()
+                    } label: {
+                        Label("Copy Video Frame", systemImage: "camera.viewfinder")
+                    }
+                    .disabled(!hasVideo)
+
+                    Button {
+                        controller.saveVideoFrame()
+                    } label: {
+                        Label("Save Video Frame…", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(!hasVideo)
+
+                    Divider()
+
+                    Button {
+                        controller.shareCurrentURL()
+                    } label: {
+                        Label("Share Link…", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(controller.currentShareURL == nil)
+
+                    Button {
+                        controller.shareCurrentURLAtTime()
+                    } label: {
+                        Label("Share Link at Current Time…", systemImage: "clock.arrow.2.circlepath")
+                    }
+                    .disabled(controller.currentTimestampedShareURL == nil)
+                }
 
                 Divider()
 
-                Button("Step Frame Backward (−1f)") { controller.stepFrame(forward: false) }
-                    .disabled(!hasVideo || !controller.canApplyAspectFill)
-                Button("Step Frame Forward (+1f)") { controller.stepFrame(forward: true) }
-                    .disabled(!hasVideo || !controller.canApplyAspectFill)
-                Button(controller.isAspectFillActive ? "Disable 21:9 Aspect Fill" : "Enable 21:9 Aspect Fill") {
-                    controller.toggleAspectFill()
+                Button("Find on Page…") {
+                    controller.presentFindBar()
                 }
-                .disabled(!hasVideo || !controller.canApplyAspectFill)
+                .disabled(isSelectedTabPoppedOut)
 
-                if let highlight = controller.currentHighlightSegment {
-                    Divider()
-                    Button("Jump to Highlight (\(MediaState.formatTime(highlight.start)))") {
-                        controller.jumpToHighlight()
-                    }
+                Button("Open in Default Browser") {
+                    controller.openCurrentInDefaultBrowser()
                 }
-            }
-
-            Divider()
-
-            Button {
-                controller.openCompanionDrawerNotes()
-            } label: {
-                Label("Open Notes & Transcript", systemImage: "note.text")
-            }
-            .disabled(controller.hasLiveFullscreenTab)
-
-            Divider()
-
-            Button {
-                isTranscriptPopoverPresented = true
-            } label: {
-                Label("Transcript…", systemImage: "captions.bubble")
-            }
-            .disabled(!hasVideo)
-
-            Button {
-                isBookmarksPopoverPresented = true
-            } label: {
-                Label("Timestamp Bookmarks…", systemImage: "bookmark")
-            }
-
-            Divider()
-
-            Button(controller.isCurrentPagePinned ? "Unpin Page" : "Pin Page to Sidebar") {
-                controller.togglePinCurrentPage()
-            }
-            Button("Copy Video / Page Link") {
-                controller.copyCurrentURL()
-            }
-            Button("Copy Link at Current Time") {
-                controller.copyCurrentURLAtTime()
-            }
-            .disabled(!hasVideo)
-
-            Button {
-                controller.copyVideoFrame()
-            } label: {
-                Label("Copy Video Frame", systemImage: "camera.viewfinder")
-            }
-            .disabled(!hasVideo)
-
-            Button {
-                controller.saveVideoFrame()
-            } label: {
-                Label("Save Video Frame…", systemImage: "square.and.arrow.down")
-            }
-            .disabled(!hasVideo)
-
-            Button {
-                controller.shareCurrentURL()
-            } label: {
-                Label("Share Link…", systemImage: "square.and.arrow.up")
-            }
-            .disabled(controller.currentShareURL == nil)
-
-            Button {
-                controller.shareCurrentURLAtTime()
-            } label: {
-                Label("Share Link at Current Time…", systemImage: "clock.arrow.2.circlepath")
-            }
-            .disabled(controller.currentTimestampedShareURL == nil)
-
-            Divider()
-
-            Button("Find on Page…") {
-                controller.presentFindBar()
-            }
-            .disabled(isSelectedTabPoppedOut)
-
-            Button("Open in Default Browser") {
-                controller.openCurrentInDefaultBrowser()
-            }
-            Button("Open Copied YouTube URL") {
-                controller.openURLFromClipboard()
+                Button("Open Copied YouTube URL") {
+                    controller.openURLFromClipboard()
+                }
             }
         } label: {
             Image(systemName: "ellipsis.circle")
@@ -1899,8 +1914,8 @@ private struct CompactTabMiddleClickDetector: NSViewRepresentable {
     }
 }
 
-/// Popover listing all open tabs when narrow Split Screen collapses inline tabs in Compact Single-Row Header mode.
-private struct CompactTabsPopoverView: View {
+/// Popover listing all open tabs when narrow Split Screen collapses inline tabs or when Multiview hides the tab strip.
+struct CompactTabsPopoverView: View {
     @Bindable var controller: AppController
     let onDismiss: () -> Void
 

@@ -95,7 +95,9 @@ public final class AppController {
     }
     public var isLivePulseDrawerVisible: Bool = false
     public var livePulseDrawerWidth: CGFloat = LivePulseLayout.drawerDefaultWidth
-    public var isLiveChatDrawerVisible: Bool = false
+    public var isLiveChatDrawerVisible: Bool {
+        isLivePulseDrawerVisible && livePulseStore?.selectedDrawerTab == .chat
+    }
     public var liveChatDrawerWidth: CGFloat = LiveChatLayout.defaultWidth
     public var windowContentWidth: CGFloat = 1280
 
@@ -3398,7 +3400,7 @@ public final class AppController {
         tab.applyConfig(configForTab(id: tab.id), force: true)
         showHUD(
             icon: tab.isCleanBoxBypassed ? "rectangle.inset.filled.and.person.filled" : "rectangle.inset.filled",
-            message: tab.isCleanBoxBypassed ? "Showing Full Page" : "Clean-Box Video"
+            message: tab.isCleanBoxBypassed ? "Showing Full Page" : "Video Only Mode"
         )
     }
 
@@ -4048,15 +4050,10 @@ public final class AppController {
 
         let openingSidebar = !isSidebarVisible
         if openingSidebar,
-           (isLivePulseDrawerVisible || isLiveChatDrawerVisible),
+           isLivePulseDrawerVisible,
            LivePulseLayout.shouldAutoCollapseSidebar(windowWidth: windowContentWidth) {
             guard !hasLiveFullscreenTab else { return }
-            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                isLivePulseDrawerVisible = false
-                isLiveChatDrawerVisible = false
-            }
-            settings.livePulseShowDrawer = false
-            coordinator?.livePulseStore.reconcileLifecycle()
+            closeCompanionDrawer()
         }
 
         withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
@@ -4142,6 +4139,11 @@ public final class AppController {
             return
         }
 
+        closeCompanionDrawer()
+    }
+
+    /// Closes the unified Companion Drawer, restores an auto-collapsed sidebar if applicable, and reconciles Live Pulse polling.
+    private func closeCompanionDrawer() {
         withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
             isLivePulseDrawerVisible = false
         }
@@ -4186,7 +4188,6 @@ public final class AppController {
         }
 
         withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-            isLiveChatDrawerVisible = false
             isLivePulseDrawerVisible = true
         }
         settings.livePulseShowDrawer = true
@@ -4235,7 +4236,7 @@ public final class AppController {
 
         // Close Live Chat cleanly before changing the active WebKit store.
         if isLiveChatDrawerVisible {
-            isLiveChatDrawerVisible = false
+            closeCompanionDrawer()
         }
 
         let wasMultiview = isMultiviewActive
@@ -4348,45 +4349,21 @@ public final class AppController {
     }
 
     public func toggleLiveChatDrawer() {
-        setLiveChatDrawerVisible(!isLiveChatDrawerVisible)
+        guard !hasLiveFullscreenTab else { return }
+        if isLiveChatDrawerVisible {
+            closeCompanionDrawer()
+        } else {
+            openCompanionDrawer(tab: .chat, enableLivePulseIfSports: false)
+        }
     }
 
     public func setLiveChatDrawerVisible(_ visible: Bool) {
-        guard !hasLiveFullscreenTab && !isWindowInNativeFullScreen else { return }
-        guard isLiveChatDrawerVisible != visible else { return }
-
+        guard !hasLiveFullscreenTab else { return }
         if visible {
-            if isLivePulseDrawerVisible {
-                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                    isLivePulseDrawerVisible = false
-                }
-                settings.livePulseShowDrawer = false
-                coordinator?.livePulseStore.reconcileLifecycle()
-            }
-            if LivePulseLayout.shouldAutoCollapseSidebar(windowWidth: windowContentWidth) && isSidebarVisible {
-                if sidebarVisibleBeforeLiveDrawer == nil {
-                    sidebarVisibleBeforeLiveDrawer = true
-                }
-                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                    isSidebarVisible = false
-                }
-                settings.isSidebarVisible = false
-            }
-            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                isLiveChatDrawerVisible = true
-            }
+            openCompanionDrawer(tab: .chat, enableLivePulseIfSports: false)
         } else {
-            withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                isLiveChatDrawerVisible = false
-            }
-            let shouldRestoreSidebar = sidebarVisibleBeforeLiveDrawer == true
-            sidebarVisibleBeforeLiveDrawer = nil
-            if shouldRestoreSidebar && !isSidebarVisible {
-                withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                    isSidebarVisible = true
-                }
-                settings.isSidebarVisible = true
-            }
+            guard isLiveChatDrawerVisible else { return }
+            closeCompanionDrawer()
         }
     }
 
@@ -4462,7 +4439,6 @@ public final class AppController {
                     settings.isSidebarVisible = false
                 }
                 withAnimation(.snappy(duration: 0.22, extraBounce: 0)) {
-                    isLiveChatDrawerVisible = false
                     isLivePulseDrawerVisible = true
                 }
             } else {

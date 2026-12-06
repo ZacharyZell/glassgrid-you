@@ -213,9 +213,67 @@ struct StreamingOnboardingView: View {
                         }
                     }
                 }
+
+                liveSportsOptionalCard
             }
             .padding(AppSpacing.xxl)
         }
+    }
+
+    @ViewBuilder
+    private var liveSportsOptionalCard: some View {
+        @Bindable var settings = controller.settings
+        let isEnabled = settings.livePulseEnabled
+
+        HStack(alignment: .center, spacing: AppSpacing.lg) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(AppleTheme.accentText.opacity(0.14))
+                Image(systemName: "sportscourt.fill")
+                    .font(AppIconFont.nav(weight: .semibold))
+                    .foregroundStyle(AppleTheme.accentText)
+            }
+            .frame(width: 34, height: 34)
+
+            VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                Text("Live Sports & Fantasy Companion (Optional)")
+                    .font(AppFont.body(weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text("Stays off by default with zero background requests unless enabled. Turn on to show live scores, fantasy matchups, and the ticker bar.")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppleTheme.textSecondary)
+            }
+
+            Spacer(minLength: AppSpacing.md)
+
+            Toggle("Live Sports & Fantasy Companion (Optional)", isOn: $settings.livePulseEnabled)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(AppleTheme.accentFill)
+                .onChange(of: settings.livePulseEnabled) { _, enabled in
+                    if enabled {
+                        settings.livePulseShowDrawer = true
+                        settings.livePulseShowTicker = true
+                    }
+                    controller.syncLivePulseVisibilityFromSettings()
+                    controller.syncLivePulseStreamSignals()
+                    controller.livePulseStore?.reconcileLifecycle()
+                }
+        }
+        .padding(AppSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appleGlass(
+            in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous),
+            tint: isEnabled ? AppleTheme.accentText.opacity(0.12) : nil,
+            interactive: true
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .strokeBorder(
+                    isEnabled ? AppleTheme.accentText.opacity(0.65) : Color.primary.opacity(0.08),
+                    lineWidth: isEnabled ? 1.2 : 0.75
+                )
+        )
     }
 
     @ViewBuilder
@@ -233,13 +291,13 @@ struct StreamingOnboardingView: View {
                     Spacer(minLength: AppSpacing.xs)
 
                     if service.requiresStrictDRM {
-                        Text("Safari DRM")
+                        Text("Safari Fallback")
                             .font(AppFont.micro(weight: .semibold))
                             .foregroundStyle(AppleTheme.textSecondary)
                             .padding(.horizontal, AppSpacing.sm)
                             .padding(.vertical, AppSpacing.xxs)
                             .background(Color.primary.opacity(0.08), in: Capsule(style: .continuous))
-                            .help("Some titles on \(service.name) enforce Safari-only FairPlay DRM; GlassGrid You includes a 1-click Open in Safari fallback.")
+                            .help("Some protected titles on \(service.name) only play in Safari; GlassGrid You includes a 1-click Open in Safari fallback.")
                     }
 
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -281,7 +339,7 @@ struct StreamingOnboardingView: View {
             .contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(service.name), \(isSelected ? "selected" : "not selected")\(isSignedIn ? ", signed in" : "")\(service.requiresStrictDRM ? ", Safari DRM supported" : "")")
+        .accessibilityLabel("\(service.name), \(isSelected ? "selected" : "not selected")\(isSignedIn ? ", signed in" : "")\(service.requiresStrictDRM ? ", Safari Fallback supported" : "")")
     }
 
     private var signInHubStep: some View {
@@ -390,12 +448,12 @@ struct StreamingOnboardingView: View {
                     .help("Reset \(activeSignInService.name) Login & Site Data…")
 
                     if activeSignInService.requiresStrictDRM {
-                        Button("Safari") {
+                        Button("Safari Fallback") {
                             controller.openURLInSafari(activeSignInService.homeURL)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .help("Open \(activeSignInService.name) in Safari for strict FairPlay DRM titles")
+                        .help("Open \(activeSignInService.name) in Safari for protected titles that require Safari Fallback playback")
                     }
 
                     Button {

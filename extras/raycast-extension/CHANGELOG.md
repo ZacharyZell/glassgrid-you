@@ -1,5 +1,9 @@
 # GlassGrid You Changelog
 
+## [v1.9.0 Compatibility] - {PR_MERGE_DATE}
+
+Compatible with GlassGrid You v1.9.0+ (UX & Navigation Audit Polish: single YouTube search bar + split `⌘L`/`⌘K` omnibox, unified Companion & Live Chat drawer `⌘⌥U`/`⌘⌥I`, context-aware `+` picker, condensed 5-item toolbar & Multiview bar, `Video Only` / `Safari Fallback` labels, and grouped Settings Shortcuts).
+
 ## [v1.8.0 Compatibility] - {PR_MERGE_DATE}
 
 Compatible with GlassGrid You v1.8.0+ (`50` local Streamable HTTP MCP tools, Multi-Account Streaming Profiles, Game-Start Auto-Tune & Local Reminders, and Companion Live Chat Pop-Out `⌘⌥U`).

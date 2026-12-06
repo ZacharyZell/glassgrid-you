@@ -1172,3 +1172,130 @@ public struct DistractionFreeConfig: Equatable, Codable, Sendable {
         hideComments || focusModeActive
     }
 }
+
+/// Identifies each top-level Preferences tab in `SettingsView` for programmatic deep-linking.
+public enum SettingsTabID: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case general
+    case playback
+    case distractionFree
+    case account
+    case automation
+    case livePulse
+    case shortcuts
+
+    public var id: Self { self }
+}
+
+/// Single keyboard shortcut entry displayed in Preferences → Shortcuts.
+public struct InAppShortcutEntry: Identifiable, Equatable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let keys: String
+
+    public init(id: String, title: String, keys: String) {
+        self.id = id
+        self.title = title
+        self.keys = keys
+    }
+}
+
+/// Categorized group of in-app keyboard shortcuts matching `YouTubeMacApp` menu commands.
+public struct InAppShortcutGroup: Identifiable, Equatable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let entries: [InAppShortcutEntry]
+
+    public init(id: String, title: String, entries: [InAppShortcutEntry]) {
+        self.id = id
+        self.title = title
+        self.entries = entries
+    }
+}
+
+/// Authoritative catalog of in-app keyboard shortcuts exposed by `YouTubeMacApp`.
+public enum InAppShortcutCatalog {
+    public static let groups: [InAppShortcutGroup] = [
+        InAppShortcutGroup(
+            id: "navigation-tabs",
+            title: "Navigation & Tabs",
+            entries: [
+                InAppShortcutEntry(id: "nav-command-palette", title: "Command Palette & Search", keys: "⌘K"),
+                InAppShortcutEntry(id: "nav-focus-url", title: "Focus URL Bar", keys: "⌘L"),
+                InAppShortcutEntry(id: "nav-new-tab", title: "New Tab", keys: "⌘T"),
+                InAppShortcutEntry(id: "nav-new-window", title: "New Window", keys: "⌘N"),
+                InAppShortcutEntry(id: "nav-close-tab", title: "Close Tab", keys: "⌘W"),
+                InAppShortcutEntry(id: "nav-close-window", title: "Close Window", keys: "⌘⇧W"),
+                InAppShortcutEntry(id: "nav-reopen-tab", title: "Reopen Closed Tab", keys: "⌘⇧T"),
+                InAppShortcutEntry(id: "nav-next-tab", title: "Select Next Tab", keys: "⌘⇧]"),
+                InAppShortcutEntry(id: "nav-prev-tab", title: "Select Previous Tab", keys: "⌘⇧["),
+                InAppShortcutEntry(id: "nav-switch-tab", title: "Switch to Tab 1–9", keys: "⌘1–9"),
+                InAppShortcutEntry(id: "nav-flip-stream", title: "Flip to Last Stream", keys: "⌘J"),
+                InAppShortcutEntry(id: "nav-channel-surf", title: "Quick Channel-Surf", keys: "⌘⇧J"),
+                InAppShortcutEntry(id: "nav-back", title: "Back", keys: "⌘["),
+                InAppShortcutEntry(id: "nav-forward", title: "Forward", keys: "⌘]"),
+                InAppShortcutEntry(id: "nav-reload", title: "Reload Page", keys: "⌘R"),
+                InAppShortcutEntry(id: "nav-home", title: "Home", keys: "⌘⇧H"),
+                InAppShortcutEntry(id: "nav-subscriptions", title: "Subscriptions", keys: "⌘⇧S"),
+                InAppShortcutEntry(id: "nav-watch-later", title: "Watch Later", keys: "⌘⌥L"),
+                InAppShortcutEntry(id: "nav-history", title: "History", keys: "⌘Y"),
+                InAppShortcutEntry(id: "nav-pin-page", title: "Pin / Unpin Current Page", keys: "⌘D"),
+                InAppShortcutEntry(id: "nav-open-clipboard", title: "Open URL from Clipboard", keys: "⌘⇧V"),
+                InAppShortcutEntry(id: "nav-copy-link", title: "Copy Current Link", keys: "⌘⇧C"),
+                InAppShortcutEntry(id: "nav-copy-link-time", title: "Copy Link at Current Time", keys: "⌘⌥C"),
+                InAppShortcutEntry(id: "nav-open-browser", title: "Open in Default Browser", keys: "⌘⇧O"),
+                InAppShortcutEntry(id: "nav-find", title: "Find on Page", keys: "⌘F"),
+                InAppShortcutEntry(id: "nav-find-next", title: "Find Next", keys: "⌘G")
+            ]
+        ),
+        InAppShortcutGroup(
+            id: "playback-floating",
+            title: "Playback & Floating Video",
+            entries: [
+                InAppShortcutEntry(id: "pb-play-pause", title: "Play / Pause", keys: "⌘\\"),
+                InAppShortcutEntry(id: "pb-mute", title: "Mute / Unmute", keys: "⌘⌥M"),
+                InAppShortcutEntry(id: "pb-pip", title: "Picture in Picture", keys: "⌘⇧P"),
+                InAppShortcutEntry(id: "pb-mini-player", title: "Mini-Player / Float Grid", keys: "⌘⇧M"),
+                InAppShortcutEntry(id: "pb-ghost-mode", title: "Mini-Player Ghost Mode", keys: "⌘⌥O"),
+                InAppShortcutEntry(id: "pb-always-on-top", title: "Always on Top", keys: "⌘⌥P"),
+                InAppShortcutEntry(id: "pb-theater", title: "Toggle Theater Mode", keys: "⌘⌥T"),
+                InAppShortcutEntry(id: "pb-video-only", title: "Video Only / Full Page", keys: "⌘⇧B"),
+                InAppShortcutEntry(id: "pb-bookmark", title: "Add Timestamp Bookmark", keys: "⌘⇧K"),
+                InAppShortcutEntry(id: "pb-speed-up", title: "Increase Speed (+0.1×)", keys: "⌘⌥]"),
+                InAppShortcutEntry(id: "pb-speed-down", title: "Decrease Speed (−0.1×)", keys: "⌘⌥["),
+                InAppShortcutEntry(id: "pb-speed-reset", title: "Reset Speed (1×)", keys: "⌘⌥0")
+            ]
+        ),
+        InAppShortcutGroup(
+            id: "multiview-grid",
+            title: "Multiview Grid",
+            entries: [
+                InAppShortcutEntry(id: "mv-toggle", title: "Enter / Exit Multiview", keys: "⌘⇧G"),
+                InAppShortcutEntry(id: "mv-cycle-layout", title: "Cycle Multiview Layout", keys: "⌘⌥G"),
+                InAppShortcutEntry(id: "mv-solo", title: "Solo / Expand Multiview Tile", keys: "⌘⌥Z"),
+                InAppShortcutEntry(id: "mv-stream-audio", title: "Stream 1–4 Audio", keys: "⌘⌥1–4"),
+                InAppShortcutEntry(id: "mv-next-audio", title: "Next Stream Audio", keys: "⌘⌥→"),
+                InAppShortcutEntry(id: "mv-prev-audio", title: "Previous Stream Audio", keys: "⌘⌥←")
+            ]
+        ),
+        InAppShortcutGroup(
+            id: "view-companion",
+            title: "View & Companion",
+            entries: [
+                InAppShortcutEntry(id: "vc-sidebar", title: "Toggle Sidebar", keys: "⌘⌥S"),
+                InAppShortcutEntry(id: "vc-compact-header", title: "Compact Single-Row Header", keys: "⌘⌥\\"),
+                InAppShortcutEntry(id: "vc-focus-mode", title: "Focus Mode", keys: "⌘⇧F"),
+                InAppShortcutEntry(id: "vc-day-night", title: "Switch Day / Night Mode", keys: "⌘⇧L"),
+                InAppShortcutEntry(id: "vc-companion-drawer", title: "Show / Hide Companion Drawer", keys: "⌘⌥I"),
+                InAppShortcutEntry(id: "vc-live-chat", title: "Show / Hide Live Chat", keys: "⌘⌥U"),
+                InAppShortcutEntry(id: "vc-live-pulse-ticker", title: "Show / Hide Live Pulse Ticker", keys: "⌘⌥B"),
+                InAppShortcutEntry(id: "vc-zoom-in", title: "Zoom In", keys: "⌘="),
+                InAppShortcutEntry(id: "vc-zoom-out", title: "Zoom Out", keys: "⌘-"),
+                InAppShortcutEntry(id: "vc-actual-size", title: "Actual Size", keys: "⌘0")
+            ]
+        )
+    ]
+
+    public static var allEntries: [InAppShortcutEntry] {
+        groups.flatMap(\.entries)
+    }
+}

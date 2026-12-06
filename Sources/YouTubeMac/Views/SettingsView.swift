@@ -131,41 +131,48 @@ struct SettingsView: View {
     private static let speedPresets: [Double] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
 
     var body: some View {
-        TabView {
+        TabView(selection: $coordinator.selectedSettingsTab) {
             generalTab
                 .tabItem {
                     Label("General", systemImage: "gearshape")
                 }
+                .tag(SettingsTabID.general)
 
             playbackTab
                 .tabItem {
                     Label("Playback", systemImage: "play.circle")
                 }
+                .tag(SettingsTabID.playback)
 
             distractionFreeTab
                 .tabItem {
                     Label("Distraction-Free", systemImage: "eye.slash")
                 }
+                .tag(SettingsTabID.distractionFree)
 
             accountTab
                 .tabItem {
                     Label("Account & Data", systemImage: "person.crop.circle")
                 }
+                .tag(SettingsTabID.account)
 
             AgentSettingsTabView(coordinator: coordinator)
                 .tabItem {
                     Label("AI & Automation", systemImage: "sparkles")
                 }
+                .tag(SettingsTabID.automation)
 
             LivePulseSettingsTabView(coordinator: coordinator)
                 .tabItem {
                     Label("Live Pulse", systemImage: "sportscourt")
                 }
+                .tag(SettingsTabID.livePulse)
 
             shortcutsTab
                 .tabItem {
                     Label("Shortcuts", systemImage: "command")
                 }
+                .tag(SettingsTabID.shortcuts)
         }
         .frame(width: 660, height: 580)
         .alert("Sign Out & Clear All Site Data?", isPresented: $showClearDataConfirm) {
@@ -415,10 +422,6 @@ struct SettingsView: View {
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
             }
-
-            Section("Segments") {
-                sponsorBlockSettingsContent(settings: settings)
-            }
         }
         .formStyle(.grouped)
         .padding(.vertical, AppSpacing.xs)
@@ -437,21 +440,28 @@ struct SettingsView: View {
 
             Section("Web Chrome & End-Screens") {
                 Toggle("Clean web chrome (hide web sidebar, logo & promos)", isOn: $settings.cleanWebChrome)
-                Toggle("Hide YouTube top web header", isOn: $settings.hideWebHeader)
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    Toggle("Hide entire YouTube top bar (including notifications & avatar)", isOn: $settings.hideWebHeader)
+                    Text("GlassGrid already hides the duplicate YouTube search bar cleanly when web chrome cleanup is enabled.")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
                 Toggle("Hide video end-screen cards & teasers", isOn: $settings.hideEndScreens)
             }
 
             Section("Watch Page Distractions") {
-                Toggle("Clean-Box streaming service players (remove site chrome during playback)", isOn: $settings.cleanBoxStreamingPlayers)
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    Toggle("Hide site clutter around video players (Video Only Mode)", isOn: $settings.cleanBoxStreamingPlayers)
+                    Text("Keeps browse pages untouched and promotes the native video player edge-to-edge once playback starts. Press ⌘⇧B anytime for Full Page.")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
                 Toggle("Hide right-side recommendations", isOn: $settings.hideWatchRecommendations)
                 Toggle("Hide video comments", isOn: $settings.hideComments)
-                Text("Promotes the native video player edge-to-edge on streaming services once playback starts. Browse pages stay untouched; press ⌘⇧B anytime for Full Page.")
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppleTheme.textSecondary)
 
                 VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                     Toggle("21:9 Aspect Fill (crop letterboxed video to fill player)", isOn: $settings.videoAspectFillEnabled)
-                    Text("Automatically bypassed on YouTube TV and strict FairPlay DRM streaming services.")
+                    Text("Automatically bypassed on YouTube TV and protected Safari Fallback streaming services.")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
@@ -475,7 +485,7 @@ struct SettingsView: View {
             Section("Title & Content Filter") {
                 VStack(alignment: .leading, spacing: AppSpacing.xxs) {
                     Toggle("DeArrow clickbait title removal", isOn: $settings.deArrowEnabled)
-                    Text("Opt-in: replaces sensational video titles via sponsor.ajay.app/api/branding using a 4-character SHA-256 video ID prefix.")
+                    Text("Opt-in: replaces sensational video titles via sponsor.ajay.app/api/branding privately using only a short anonymous hash prefix — never your full video ID or cookies.")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
@@ -891,7 +901,7 @@ struct SettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Toggle("Enable Global Shortcuts across all macOS apps", isOn: $settings.globalHotkeysEnabled)
-                    Text("Opt-in: registers Carbon global hotkeys cleanly without Accessibility permissions. Click any shortcut to record (Esc cancels, Delete resets to default).")
+                    Text("Opt-in: works system-wide across all macOS apps without needing Accessibility permissions. Click any shortcut to record (Esc cancels, Delete resets to default).")
                         .font(AppFont.caption)
                         .foregroundStyle(AppleTheme.textSecondary)
                 }
@@ -929,19 +939,12 @@ struct SettingsView: View {
                 }
             }
 
-            Section("In-App Shortcuts") {
-                shortcutRow("Command Palette & Search", "⌘K")
-                shortcutRow("Flip to Last Stream", "⌘J")
-                shortcutRow("Quick Channel-Surf", "⌘⇧J")
-                shortcutRow("Always on Top", "⌘⌥P")
-                shortcutRow("Mini-Player / Float Grid", "⌘⇧M")
-                shortcutRow("Mini-Player Ghost Mode", "⌘⌥O")
-                shortcutRow("Bookmark Current Timestamp", "⌘⇧K")
-                shortcutRow("Multiview Grid", "⌘⇧G")
-                shortcutRow("Cycle Multiview Layout", "⌘⌥G")
-                shortcutRow("Solo / Expand Tile", "⌘⌥Z")
-                shortcutRow("Compact Single-Row Header", "⌘⌥\\")
-                shortcutRow("Toggle Live Chat", "⌘⌥U")
+            ForEach(InAppShortcutCatalog.groups) { group in
+                Section(group.title) {
+                    ForEach(group.entries) { entry in
+                        shortcutRow(entry.title, entry.keys)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -956,7 +959,7 @@ struct SettingsView: View {
         @Bindable var settings = settings
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             Toggle("Auto-skip sponsored segments (SponsorBlock)", isOn: $settings.sponsorBlockEnabled)
-            Text("Opt-in: queries sponsor.ajay.app using a privacy-preserving 4-character SHA-256 video ID prefix and fails silently offline.")
+            Text("Opt-in: queries sponsor.ajay.app privately using only a short anonymous hash prefix — never your full video ID or cookies — and fails silently offline.")
                 .font(AppFont.caption)
                 .foregroundStyle(AppleTheme.textSecondary)
 
