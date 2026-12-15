@@ -2,7 +2,7 @@ class GlassgridYou < Formula
   desc "Native macOS Multiview client for YouTube, YouTube TV & 18 streaming services"
   homepage "https://glassgridyou.com"
   url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.10.1.tar.gz"
-  sha256 "PENDING_STAGE4_TARBALL_SHA256"
+  sha256 "a4d5a7eeb8f4ef621765c3781e8d2a03186a559e8416163ceb83bcf77a8799ec"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
 
