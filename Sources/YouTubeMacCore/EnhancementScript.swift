@@ -2839,7 +2839,7 @@ public enum EnhancementScript {
     function isRemotePlaybackExplicitlyDisabled(v) {
         if (!v) return true;
         if (v.disableRemotePlayback || (v.hasAttribute && v.hasAttribute('disableremoteplayback'))) return true;
-        if (v.webkitWirelessVideoPlaybackDisabled || (v.hasAttribute && v.hasAttribute('x-webkit-wirelessvideoplaybackdisabled'))) return true;
+        if (v.hasAttribute && v.hasAttribute('x-webkit-wirelessvideoplaybackdisabled')) return true;
         const airPlayAttr = ((v.getAttribute && v.getAttribute('x-webkit-airplay')) || '').trim().toLowerCase();
         return airPlayAttr === 'deny';
     }

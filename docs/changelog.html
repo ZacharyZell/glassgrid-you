@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.10.0, v1.9.0, v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.10.1, v1.10.0, v1.9.0, v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.10.0</strong>, Build 16).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.10.1</strong>, Build 17).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-10-0">
+          <a class="release-jump-pill" href="#v1-10-1">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.10.1</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-10-0">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.10.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-9-0">
@@ -174,11 +178,58 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-10-0">
+        <article class="release-card release-card--latest" id="v1-10-1">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.10.1</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg &middot; Build 17</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-15">Dec 15, 2026</time>
+              <span>11.7 MB Signed .dmg (Notarized Build 17)</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.10.0...v1.10.1" target="_blank" rel="noopener noreferrer">Compare v1.10.0 &rarr; v1.10.1 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.10.0 (Build 16):</strong> Ships as a signed &amp; Apple-notarized hotfix release (<code>12,267,252</code> bytes, SHA-256 <code>90315b25579eda18e9845898909c6b8c11065b43682704719750515fb962a54a</code>) fixing macOS 14&ndash;15 WebKit AirPlay picker detection (plus headless <code>macos-15</code> CI) without touching Apple TV+ <code>ManagedMediaSource</code> protections.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">macOS 14&ndash;15 AirPlay Fix</span>
+              <span class="delta-pill">Apple TV+ Safe</span>
+              <span class="delta-pill">CLI Version Synced</span>
+              <span class="delta-pill">214 Swift + 14 Plugin Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--fixed">Fixed</span>
+              <ul class="diff-list">
+                <li><strong>macOS 14&ndash;15 WebKit AirPlay Picker Regression (<code>EnhancementScript.remotePlaybackGuardSnippet</code>):</strong> Stopped consulting WebKit&rsquo;s asymmetric <code>HTMLVideoElement.webkitWirelessVideoPlaybackDisabled</code> getter (which evaluates to <code>true</code> on macOS 15 WebKit before a player attaches or without an active AirPlay target), while continuing to enforce explicit page opt-outs (<code>v.disableRemotePlayback</code>, <code>disableremoteplayback</code>, <code>x-webkit-wirelessvideoplaybackdisabled</code>, <code>x-webkit-airplay=&quot;deny&quot;</code>) and <code>ManagedMediaSource</code> protection so standard YouTube &amp; <code>ManagedMediaSource</code> alternate-source casting works cleanly across macOS 14&ndash;27 and <code>macos-15</code> CI.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>App Version, CLI Symlink &amp; Test Hardening (<code>v1.10.1</code>, Build 17):</strong> Bumped <code>MCPProtocol.serverVersion</code>, <code>GlassGridSyncBundle.currentAppVersion</code>, release scripts, Homebrew formula, and <code>OneShotPluginInstaller.cliSymlinkStatus</code> (via <code>GlassGridSyncBundleCodec.currentAppVersion</code>) to <code>1.10.1</code> (leaving Stream Deck <code>v1.10.0.0</code> and Raycast <code>v1.10.0</code> plugins unchanged); expanded <code>CleanBoxDOMFixtureTests</code> (native <code>allowsAirPlay: false</code> check + Case F <code>x-webkit-wirelessvideoplaybackdisabled</code> preservation) and <code>YouTubeMacCoreTests</code> static script invariants across <strong>214 Swift tests</strong> (<code>113</code> XCTest + <code>101</code> Swift Testing) + <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Strict Opt-Out &amp; Privacy Boundaries Preserved:</strong> Apple TV+ <code>ManagedMediaSource</code> playback, FairPlay DRM handling, opt-in-only Live TV macOS Location Services, and zero-secret <code>.glassgrid</code> sync exclusions remain completely unchanged.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-10-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.10.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg &middot; Build 16</span>
+              <span class="release-status release-status--archive">Signed .dmg &middot; Build 16</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-12-15">Dec 15, 2026</time>

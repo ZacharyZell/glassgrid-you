@@ -95,7 +95,7 @@
 
         <ul class="trust-strip" aria-label="Key product highlights">
           <li>macOS 14.0+</li>
-          <li>Apple Notarized v1.10.0</li>
+          <li>Apple Notarized v1.10.1</li>
           <li>Sparkle 2 EdDSA</li>
           <li>Zero Electron</li>
           <li>Free v1.x Updates</li>
@@ -210,7 +210,7 @@
               <p>Open into a native Liquid Glass Home hub for your streaming apps and trending subscription feeds, watch Apple TV+ and YouTube TV FairPlay streams smoothly, and optionally enable real macOS Location Services for local Live TV market verification.</p>
               <ul class="feature-bullets">
                 <li><strong>Native Liquid Glass Home Screen (Default ON):</strong> Replaces cluttered web Home feeds on Home &amp; new tabs (<kbd>⌘T</kbd>) with <strong>Your Streaming Apps</strong> (1-click launch, hover Multiview <code>+</code>, signed-in dot), velocity-ranked <strong>Trending From Your Subscriptions</strong> (Atom RSS + per-profile <code>/feed/subscriptions</code> with DeArrow &amp; <em>Hide Watched</em>), and <strong>Continue Watching</strong>&mdash;plus 1-click <strong>Browse YouTube Web</strong> &amp; <strong>Native Home</strong> pill toggle.</li>
-                <li><strong>18-Service Hub, Apple TV+ <code>ManagedMediaSource</code> Fix &amp; Video Only (<kbd>⌘⇧B</kbd>):</strong> Preserves page-managed <code>disableRemotePlayback</code> and <code>x-webkit-airplay=&quot;deny&quot;</code> so Apple TV+ (<code>tv.apple.com</code>) FairPlay 4K streams play cleanly, alongside <strong>Video Only Mode</strong>, honest <strong>Safari Fallback</strong> labels, and service-agnostic AirPlay Display guidance in <code>•••</code>.</li>
+                <li><strong>18-Service Hub, Apple TV+ <code>ManagedMediaSource</code> &amp; macOS 14&ndash;27 AirPlay (<a href="changelog.html#v1-10-1">v1.10.1</a>):</strong> Preserves explicit page-managed <code>disableRemotePlayback</code>, <code>x-webkit-wirelessvideoplaybackdisabled</code>, and <code>x-webkit-airplay=&quot;deny&quot;</code> flags so Apple TV+ (<code>tv.apple.com</code>) FairPlay 4K streams play cleanly while keeping AirPlay Display casting reliable on macOS 14&ndash;27, alongside <strong>Video Only Mode</strong> (<kbd>⌘⇧B</kbd>) and honest <strong>Safari Fallback</strong> labels.</li>
                 <li><strong>Opt-In Real macOS Location Services for Live TV (Off by Default):</strong> Uses genuine macOS Location Services (<code>CoreLocation</code> + macOS 27 WebKit permission, zero GPS spoofing) gated by a strict HTTPS main-frame allowlist (<code>tv.youtube.com</code> &amp; trusted sports broadcasters) so YouTube TV verifies local games cleanly.</li>
               </ul>
             </div>
@@ -385,31 +385,31 @@
 
         <div class="pricing-grid">
           <div class="pricing-card pricing-card--featured">
-            <span class="pricing-kicker">Recommended · Instant Install (v1.10.0)</span>
+            <span class="pricing-kicker">Recommended · Instant Install (v1.10.1)</span>
             <h3>Notarized macOS Installer</h3>
             <div class="price-row">
               <span class="price-amount">$12</span>
               <span class="price-note">one-time · free v1.x updates</span>
             </div>
-            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.10.0 (Build 16)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
+            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.10.1 (Build 17)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
             <ul class="pricing-list">
-              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (12,266,657 bytes)</li>
+              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (12,267,252 bytes)</li>
               <li>Zero Xcode or command-line setup required</li>
               <li>Sparkle 2 EdDSA-verified automatic updates</li>
-              <li>Includes Native Liquid Glass Home Screen (Apps + Subscription Trends), Apple TV+ FairPlay Playback Fix, Instant ⌘L Omnibox Focus, Opt-In Live TV Location Services, Multi-Account Profiles, Game-Start Auto-Tune, Ducking, <code>.glassgrid</code> Sync &amp; 1-Click Plugins</li>
+              <li>Includes Native Liquid Glass Home Screen (Apps + Subscription Trends), Apple TV+ FairPlay Playback &amp; macOS 14&ndash;27 AirPlay Fixes, Instant ⌘L Omnibox Focus, Opt-In Live TV Location Services, Multi-Account Profiles, Game-Start Auto-Tune, Ducking, <code>.glassgrid</code> Sync &amp; 1-Click Plugins</li>
               <li>Directly supports independent macOS development</li>
             </ul>
             <a class="btn btn-primary" href="https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb" target="_blank" rel="noopener noreferrer">Download for macOS — $12</a>
           </div>
 
           <div class="pricing-card pricing-card--muted">
-            <span class="pricing-kicker">Open Source · MIT License (v1.10.0 on main)</span>
+            <span class="pricing-kicker">Open Source · MIT License (v1.10.1 on main)</span>
             <h3>Build from Source</h3>
             <div class="price-row">
               <span class="price-amount">$0</span>
               <span class="price-note">forever · full Swift 6 repo</span>
             </div>
-            <p class="pricing-desc">Matches <strong>v1.10.0 (Build 16)</strong> on <code>main</code> (<a href="changelog.html#v1-10-0">release diff</a>)—clone or install sandbox-clean offline via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>, zero <code>node</code> required).</p>
+            <p class="pricing-desc">Matches <strong>v1.10.1 (Build 17)</strong> on <code>main</code> (<a href="changelog.html#v1-10-1">release diff</a>)—clone or install sandbox-clean offline via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>, zero <code>node</code> required).</p>
             <ul class="pricing-list">
               <li>100% identical feature set—zero locked pro tiers</li>
               <li>Clean SwiftPM, <code>./scripts/bundle.sh</code> &amp; offline Homebrew tap (Sparkle 2.10.1)</li>

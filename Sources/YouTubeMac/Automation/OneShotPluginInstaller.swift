@@ -454,7 +454,7 @@ public enum OneShotPluginInstaller {
         }
         if let outdated = inspections.first(where: { if case .anotherGlassGrid = $0 { return true }; return false }),
            case .anotherGlassGrid(let path) = outdated {
-            return .updateAvailable(installedVersion: nil, bundledVersion: "1.10.0", path: path)
+            return .updateAvailable(installedVersion: nil, bundledVersion: GlassGridSyncBundleCodec.currentAppVersion, path: path)
         }
         if let err = inspections.first(where: { if case .error = $0 { return true }; return false }),
            case .error(let detail) = err {

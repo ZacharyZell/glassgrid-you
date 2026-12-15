@@ -436,11 +436,11 @@ struct V110FeaturesTests {
         #expect(unfiltered.contains { $0.videoID == "blockedKw1" })
     }
 
-    // MARK: - 4. GlassGridSyncBundle & EnhancementScript v1.10.0 Contracts
+    // MARK: - 4. GlassGridSyncBundle & EnhancementScript v1.10.x Contracts
 
     @Test("GlassGridSyncSettings encodes/decodes useNativeHomeScreen with true fallback and excludes location/feed")
     func syncBundleNativeHomeAndPrivacyBoundary() throws {
-        #expect(GlassGridSyncBundleCodec.currentAppVersion == "1.10.0")
+        #expect(GlassGridSyncBundleCodec.currentAppVersion == "1.10.1")
         #expect(GlassGridSyncSettings().useNativeHomeScreen == true)
 
         var customSettings = GlassGridSyncSettings()
@@ -448,7 +448,7 @@ struct V110FeaturesTests {
         let bundle = GlassGridSyncBundle(settings: customSettings)
         let encoded = try GlassGridSyncBundleCodec.encode(bundle)
         let decoded = try GlassGridSyncBundleCodec.decode(from: encoded)
-        #expect(decoded.appVersion == "1.10.0")
+        #expect(decoded.appVersion == "1.10.1")
         #expect(decoded.settings.useNativeHomeScreen == false)
 
         // Ensure sensitive location & subscription feed history never appear in sync exports

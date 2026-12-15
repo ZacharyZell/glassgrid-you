@@ -897,6 +897,10 @@ final class CleanBoxDOMFixtureTests: XCTestCase {
             v.webkitShowPlaybackTargetPicker = () => {
                 window.__pickerCalls += 1;
             };
+            Object.defineProperty(v, 'webkitWirelessVideoPlaybackDisabled', {
+                value: true,
+                configurable: true
+            });
             window.__ytmacAltVideo = v;
           </script>
         </body>
@@ -970,6 +974,10 @@ final class CleanBoxDOMFixtureTests: XCTestCase {
             v.webkitShowPlaybackTargetPicker = () => {
                 window.__pickerCalls += 1;
             };
+            Object.defineProperty(v, 'webkitWirelessVideoPlaybackDisabled', {
+                value: true,
+                configurable: true
+            });
             window.__ytmacStdVideo = v;
           </script>
         </body>
@@ -998,5 +1006,80 @@ final class CleanBoxDOMFixtureTests: XCTestCase {
         XCTAssertEqual(stdPickerResult, "ok")
         XCTAssertEqual((stdPostState?["pickerCalls"] as? NSNumber)?.intValue, 1)
         XCTAssertEqual(stdPostState?["airPlayAttr"] as? String, "allow")
+
+        // Also verify under real WebKit `allowsAirPlay: false` (where native `webkitWirelessVideoPlaybackDisabled === true`)
+        // that standard YouTube non-MMS <video> still receives `x-webkit-airplay="allow"` and opens the picker.
+        let airPlayDisabledHost = OfflineFixtureHost(
+            size: NSSize(width: 1280, height: 800),
+            config: DistractionFreeConfig(),
+            allowsAirPlay: false
+        )
+        defer { airPlayDisabledHost.teardown() }
+
+        try await airPlayDisabledHost.loadFixture(
+            html: standardYTHTML,
+            baseURL: URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ")!
+        )
+        _ = try await airPlayDisabledHost.eval("""
+        (() => {
+            window.__ytmacApplyRuntime && window.__ytmacApplyRuntime();
+            window.__ytmacStdVideo.dispatchEvent(new Event('loadedmetadata', { bubbles: false }));
+        })()
+        """)
+        let airPlayOffPickerResult = try await airPlayDisabledHost.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        let airPlayOffPostState = try await airPlayDisabledHost.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            airPlayAttr: window.__ytmacStdVideo.getAttribute('x-webkit-airplay')
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual(airPlayOffPickerResult, "ok")
+        XCTAssertEqual((airPlayOffPostState?["pickerCalls"] as? NSNumber)?.intValue, 1)
+        XCTAssertEqual(airPlayOffPostState?["airPlayAttr"] as? String, "allow")
+
+        // Case F: Explicit `x-webkit-wirelessvideoplaybackdisabled` DOM attribute is preserved
+        // and picker returns `mse_unsupported` with 0 calls.
+        let wirelessDisabledHTML = """
+        <!DOCTYPE html>
+        <html>
+        <body>
+          <video id="wireless-attr-v" x-webkit-wirelessvideoplaybackdisabled src="https://example.invalid/stream.mp4"></video>
+          <script>
+            const v = document.getElementById('wireless-attr-v');
+            window.__pickerCalls = 0;
+            v.webkitShowPlaybackTargetPicker = () => {
+                window.__pickerCalls += 1;
+            };
+            window.__ytmacWirelessDisabledVideo = v;
+          </script>
+        </body>
+        </html>
+        """
+
+        try await host.loadFixture(
+            html: wirelessDisabledHTML,
+            baseURL: URL(string: "https://tv.apple.com/us/show/small-prophets/umc.cmc.1")!
+        )
+
+        _ = try await host.eval("""
+        (() => {
+            window.__ytmacApplyRuntime && window.__ytmacApplyRuntime();
+            window.__ytmacWirelessDisabledVideo.dispatchEvent(new Event('loadedmetadata', { bubbles: false }));
+        })()
+        """)
+        let wirelessDisabledPickerResult = try await host.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        let wirelessDisabledPostState = try await host.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            hasWirelessDisabledAttr: window.__ytmacWirelessDisabledVideo.hasAttribute('x-webkit-wirelessvideoplaybackdisabled'),
+            airPlayAttr: window.__ytmacWirelessDisabledVideo.getAttribute('x-webkit-airplay')
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual(wirelessDisabledPickerResult, "mse_unsupported")
+        XCTAssertEqual((wirelessDisabledPostState?["pickerCalls"] as? NSNumber)?.intValue, 0)
+        XCTAssertEqual(wirelessDisabledPostState?["hasWirelessDisabledAttr"] as? Bool, true)
+        XCTAssertNil(wirelessDisabledPostState?["airPlayAttr"] as? String)
     }
 }

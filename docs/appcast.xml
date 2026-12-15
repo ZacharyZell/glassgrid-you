@@ -6,6 +6,26 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.10.1</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-10-1</sparkle:releaseNotesLink>
+      <pubDate>Tue, 15 Dec 2026 19:23:52 +0000</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>1.10.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.10.1</h2>
+        <ul>
+          <li><strong>macOS 14&ndash;15 WebKit AirPlay Picker Fix:</strong> Removed the computed <code>webkitWirelessVideoPlaybackDisabled</code> getter check in <code>remotePlaybackGuardSnippet</code> (which returns <code>true</code> on macOS 15 WebKit before playback loads or without an active AirPlay route) while preserving explicit <code>disableRemotePlayback</code>, <code>disableremoteplayback</code>, <code>x-webkit-wirelessvideoplaybackdisabled</code>, <code>x-webkit-airplay=&quot;deny&quot;</code>, and Apple TV+ <code>ManagedMediaSource</code> invariants.</li>
+          <li><strong>Consistent App, CLI &amp; CI Baseline (Build 17):</strong> Synced MCP server, <code>.glassgrid</code> sync bundle, and bundled <code>glassgrid</code> CLI symlink metadata to <code>1.10.1</code> (Stream Deck <code>v1.10.0.0</code> &amp; Raycast <code>v1.10.0</code> plugins unchanged), plus added macOS 15 AirPlay regression &amp; DOM attribute tests across 214 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.10.1.dmg"
+        sparkle:edSignature="7bcOIJibGWuVBVNm42EwldStE9GxUqDQMcqAFik+SmQS+VCximGArv+/yFNPs+/zA4ZO2EsbpKJJ2nYfviu2Dw=="
+        length="12267252"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.10.0</title>
       <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-10-0</sparkle:releaseNotesLink>
       <pubDate>Tue, 15 Dec 2026 18:49:31 +0000</pubDate>
