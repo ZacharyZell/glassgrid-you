@@ -2,8 +2,7 @@ class GlassgridYou < Formula
   desc "Native macOS Multiview client for YouTube, YouTube TV & 18 streaming services"
   homepage "https://glassgridyou.com"
   url "https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.10.0.tar.gz"
-  # Stage 4 tag sync: update sha256 with `curl -fsSL https://github.com/ZacharyZell/glassgrid-you/archive/refs/tags/v1.10.0.tar.gz | shasum -a 256` after pushing tag v1.10.0
-  sha256 "PENDING_STAGE4_TARBALL_SHA256"
+  sha256 "db7e39baae7ef65db901fe1448e7b2f3a8c9dd294506a73238b6a5e68d4be6da"
   license "MIT"
   head "https://github.com/ZacharyZell/glassgrid-you.git", branch: "main"
 
