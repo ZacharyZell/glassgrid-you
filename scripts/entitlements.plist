@@ -7,7 +7,12 @@
     Apple's system-signed WebKit XPC helpers, not inside the host binary.
   - CoreAudio output-route listeners only observe default output device metadata
     and never capture microphone/audio input.
+  - Location access is strictly opt-in for verifying local broadcast area on
+    allowlisted Live TV origins (such as tv.youtube.com).
 -->
 <plist version="1.0">
-<dict/>
+<dict>
+    <key>com.apple.security.personal-information.location</key>
+    <true/>
+</dict>
 </plist>

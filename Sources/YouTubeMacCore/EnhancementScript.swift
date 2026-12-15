@@ -101,6 +101,8 @@ public enum EnhancementScript {
             const initialConfig = \(configJSON);
             window.__ytmacConfig = initialConfig;
 
+            \(remotePlaybackGuardSnippet)
+
             const styleText = `\(styleText)`;
             const cleanBoxStyleText = `\(cleanBoxCSSRules.replacingOccurrences(of: "`", with: "\\`"))`;
             const CLEANBOX_PLAYER_SELECTORS = \(encodeCleanBoxProfilesJSON());
@@ -1776,14 +1778,37 @@ public enum EnhancementScript {
                 if (isWebCompanionHost()) {
                     const hostLabel = (location.hostname || '').replace(/^www\\./i, '');
                     const title = (document.title || hostLabel || 'Web').trim();
-                    return { title, channel: hostLabel, channelURL: '' };
+                    return { title, channel: hostLabel, channelURL: '', channelId: '' };
                 }
                 const titleNode = document.querySelector('ytd-watch-metadata h1 yt-formatted-string, ytd-watch-metadata h1, h1.ytd-video-primary-info-renderer');
                 const channelNode = document.querySelector('ytd-watch-metadata ytd-channel-name a, #owner #channel-name a');
                 const title = cleanTitle(titleNode ? titleNode.textContent : document.title);
-                const channel = channelNode ? (channelNode.textContent || '').trim() : '';
-                const channelURL = channelNode && channelNode.href ? String(channelNode.href) : '';
-                return { title, channel, channelURL };
+                let channel = channelNode ? (channelNode.textContent || '').trim() : '';
+                let channelURL = channelNode && channelNode.href ? String(channelNode.href) : '';
+                let channelId = '';
+                if (isStandardYouTubeHost()) {
+                    try {
+                        const player = getPlayer();
+                        const resp = player && typeof player.getPlayerResponse === 'function' ? player.getPlayerResponse() : null;
+                        const vd = resp && resp.videoDetails;
+                        const curVid = currentVideoId();
+                        if (vd && (!curVid || !vd.videoId || vd.videoId === curVid)) {
+                            if (typeof vd.channelId === 'string') {
+                                const candidate = vd.channelId.trim();
+                                if (/^UC[A-Za-z0-9_-]{20,}$/.test(candidate)) {
+                                    channelId = candidate;
+                                    if (!channelURL) {
+                                        channelURL = 'https://www.youtube.com/channel/' + candidate;
+                                    }
+                                }
+                            }
+                            if (!channel && typeof vd.author === 'string') {
+                                channel = vd.author.trim();
+                            }
+                        }
+                    } catch (_) {}
+                }
+                return { title, channel, channelURL, channelId };
             }
 
             function detectHDR() {
@@ -1886,7 +1911,7 @@ public enum EnhancementScript {
                 const video = getMainVideo();
                 const player = getPlayer();
                 const flexy = document.querySelector('ytd-watch-flexy');
-                const { title, channel, channelURL } = extractMediaMetadata();
+                const { title, channel, channelURL, channelId } = extractMediaMetadata();
                 const isTheater = Boolean(flexy && flexy.hasAttribute('theater'));
                 const isHomeFeedEmpty = detectEmptyHomeFeed();
 
@@ -1896,6 +1921,7 @@ public enum EnhancementScript {
                     title,
                     channel,
                     channelURL,
+                    channelId,
                     urlString: location.href,
                     currentTime: 0,
                     duration: 0,
@@ -1946,6 +1972,7 @@ public enum EnhancementScript {
                         title,
                         channel,
                         channelURL,
+                        channelId,
                         urlString: location.href,
                         currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
                         duration: Number.isFinite(video.duration) ? video.duration : 0,
@@ -1977,6 +2004,7 @@ public enum EnhancementScript {
                     payload.title,
                     payload.channel,
                     payload.channelURL,
+                    payload.channelId,
                     payload.urlString,
                     payload.isMuted,
                     payload.volumePercent,
@@ -2016,11 +2044,10 @@ public enum EnhancementScript {
                     return;
                 }
 
-                // Enable native WebKit AirPlay video target availability & wireless state reporting.
+                // Preserve page-managed remote playback (required by WebKit ManagedMediaSource, e.g. Apple TV+).
                 try {
-                    video.setAttribute('x-webkit-airplay', 'allow');
-                    if ('disableRemotePlayback' in video) {
-                        video.disableRemotePlayback = false;
+                    if (!isRemotePlaybackPageManaged(video) && !video.hasAttribute('x-webkit-airplay')) {
+                        video.setAttribute('x-webkit-airplay', 'allow');
                     }
                 } catch (_) {}
                 video.addEventListener('webkitplaybacktargetavailabilitychanged', (ev) => {
@@ -2182,6 +2209,113 @@ public enum EnhancementScript {
                 });
             }
 
+            let lastEmittedSubscriptionFeedSig = '';
+            function extractAndEmitSubscriptionFeed() {
+                if (!isStandardYouTubeHost() || !/^\\/feed\\/subscriptions\\/?$/i.test(location.pathname)) {
+                    return;
+                }
+                const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageHandlerName);
+                if (!handler) return;
+
+                const cards = document.querySelectorAll('ytd-rich-item-renderer, ytd-grid-video-renderer, ytd-video-renderer, yt-lockup-view-model');
+                if (!cards || cards.length === 0) return;
+
+                const seenVideoIds = new Set();
+                const items = [];
+
+                for (let i = 0; i < cards.length && items.length < 30; i += 1) {
+                    const card = cards[i];
+                    if (!card) continue;
+
+                    const linkEl = card.querySelector('a#video-title-link[href], a#video-title[href], a.yt-lockup-metadata-view-model__title[href], a#thumbnail[href], a.yt-lockup-view-model__content-image[href], a[href*="/watch?v="], a[href*="/shorts/"]');
+                    const rawHref = linkEl ? (linkEl.getAttribute('href') || linkEl.href || '') : '';
+                    if (!rawHref) continue;
+
+                    let videoId = '';
+                    let isShort = false;
+                    try {
+                        const parsed = new URL(rawHref, location.origin);
+                        const shortsMatch = /^\\/shorts\\/([A-Za-z0-9_-]{6,20})/i.exec(parsed.pathname);
+                        if (shortsMatch) {
+                            videoId = shortsMatch[1];
+                            isShort = true;
+                        } else if (parsed.pathname === '/watch') {
+                            const vParam = (parsed.searchParams.get('v') || '').trim();
+                            if (/^[A-Za-z0-9_-]{6,20}$/.test(vParam)) {
+                                videoId = vParam;
+                            }
+                        }
+                    } catch (_) {
+                        continue;
+                    }
+
+                    if (!videoId || seenVideoIds.has(videoId)) continue;
+
+                    if (!isShort && card.querySelector('ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"], [aria-label="Shorts"]')) {
+                        isShort = true;
+                    }
+
+                    const titleEl = card.querySelector('a#video-title-link, #video-title, .yt-lockup-metadata-view-model__title, h3 a, h3');
+                    const rawTitle = (titleEl && (titleEl.getAttribute('title') || titleEl.textContent)) || (linkEl && linkEl.getAttribute('title')) || '';
+                    const title = String(rawTitle).replace(/\\s+/g, ' ').trim().slice(0, 300);
+                    if (!title) continue;
+
+                    const channelLinkEl = card.querySelector('ytd-channel-name a[href], #channel-name a[href], .yt-content-metadata-view-model__metadata-row a[href], a[href^="/@"], a[href^="/channel/"]');
+                    const channelTextEl = channelLinkEl || card.querySelector('ytd-channel-name #text, ytd-channel-name, #channel-name, .yt-content-metadata-view-model__metadata-row span');
+                    const channelName = String((channelTextEl && channelTextEl.textContent) || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+
+                    let channelUrl = '';
+                    if (channelLinkEl && channelLinkEl.href) {
+                        try {
+                            const chURL = new URL(String(channelLinkEl.href), location.origin);
+                            if (chURL.protocol === 'https:') {
+                                channelUrl = chURL.href.slice(0, 300);
+                            }
+                        } catch (_) {}
+                    }
+
+                    let viewsText = '';
+                    let publishedText = '';
+                    const metaSpans = card.querySelectorAll('#metadata-line span, .inline-metadata-item, .yt-content-metadata-view-model__metadata-text, .yt-content-metadata-view-model__metadata-row span');
+                    for (let j = 0; j < metaSpans.length; j += 1) {
+                        const span = metaSpans[j];
+                        if (!span) continue;
+                        if (channelLinkEl && channelLinkEl.contains(span)) continue;
+                        const text = String(span.textContent || '').replace(/\\s+/g, ' ').trim();
+                        if (!text || text === '•' || text === channelName) continue;
+                        if (!viewsText && (/\\b(views?|watching)\\b/i.test(text) || /\\bno views\\b/i.test(text))) {
+                            viewsText = text.slice(0, 64);
+                        } else if (!publishedText && /\\b(ago|streamed|premiered|live|scheduled)\\b/i.test(text)) {
+                            publishedText = text.slice(0, 64);
+                        }
+                    }
+
+                    if (!publishedText && card.querySelector('.badge-shape-wiz--live, ytd-badge-supported-renderer[aria-label="LIVE"], [aria-label="LIVE"]')) {
+                        publishedText = 'LIVE';
+                    }
+
+                    seenVideoIds.add(videoId);
+                    items.push({
+                        videoId,
+                        title,
+                        channelName,
+                        channelUrl,
+                        viewsText,
+                        publishedText,
+                        isShort
+                    });
+                }
+
+                if (items.length === 0) return;
+                const sig = items.map((it) => it.videoId + '|' + it.viewsText + '|' + it.publishedText).join('||');
+                if (sig === lastEmittedSubscriptionFeedSig) return;
+                lastEmittedSubscriptionFeedSig = sig;
+                handler.postMessage({
+                    event: 'subscriptionFeedCaptured',
+                    items
+                });
+            }
+
             let shortsPostNavTimer = null;
             function schedulePostNavigationShortsPass() {
                 if (shortsPostNavTimer) {
@@ -2195,6 +2329,7 @@ public enum EnhancementScript {
                     markShortsElements();
                     bindVideoListeners();
                     extractAndEmitChapters();
+                    extractAndEmitSubscriptionFeed();
                     emitMediaState(true);
                 }, delay);
             }
@@ -2285,6 +2420,9 @@ public enum EnhancementScript {
                         lastAudioTrackVideoId = null;
                         lastKnownMuted = null;
                         lastMutedVideoId = '';
+                        if (!/^\\/feed\\/subscriptions\\/?$/i.test(location.pathname)) {
+                            lastEmittedSubscriptionFeedSig = '';
+                        }
                         if (sponsorState.videoId !== nextVideoId) {
                             sponsorState = { videoId: '', segments: [], skippedIndices: new Set(), suppressedFromTimes: [] };
                         }
@@ -2697,6 +2835,42 @@ public enum EnhancementScript {
     })();
     """
 
+    private static let remotePlaybackGuardSnippet = """
+    function isRemotePlaybackExplicitlyDisabled(v) {
+        if (!v) return true;
+        if (v.disableRemotePlayback || (v.hasAttribute && v.hasAttribute('disableremoteplayback'))) return true;
+        if (v.webkitWirelessVideoPlaybackDisabled || (v.hasAttribute && v.hasAttribute('x-webkit-wirelessvideoplaybackdisabled'))) return true;
+        const airPlayAttr = ((v.getAttribute && v.getAttribute('x-webkit-airplay')) || '').trim().toLowerCase();
+        return airPlayAttr === 'deny';
+    }
+    function isManagedMediaSourceVideo(v) {
+        if (!v || !v.srcObject) return false;
+        try {
+            if (typeof window.ManagedMediaSource === 'function' && v.srcObject instanceof window.ManagedMediaSource) return true;
+            const ownerWin = v.ownerDocument && v.ownerDocument.defaultView;
+            if (ownerWin && typeof ownerWin.ManagedMediaSource === 'function' && v.srcObject instanceof ownerWin.ManagedMediaSource) return true;
+            if (Object.prototype.toString.call(v.srcObject) === '[object ManagedMediaSource]') return true;
+        } catch (_) {}
+        return false;
+    }
+    function isRemotePlaybackPageManaged(v) {
+        return Boolean(isRemotePlaybackExplicitlyDisabled(v) || isManagedMediaSourceVideo(v));
+    }
+    function hasAirPlayAlternateSource(v) {
+        if (!v || typeof v.querySelectorAll !== 'function') return false;
+        const sources = v.querySelectorAll('source[src]');
+        for (let i = 0; i < sources.length; i += 1) {
+            const raw = (sources[i].getAttribute('src') || '').trim();
+            if (!raw) continue;
+            try {
+                const parsed = new URL(raw, location.href);
+                if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return true;
+            } catch (_) {}
+        }
+        return false;
+    }
+    """
+
     private static let resolveMainVideoSnippet = """
     const hostLower = location.hostname.toLowerCase();
     const isYTTVHost = hostLower === 'tv.youtube.com';
@@ -3087,6 +3261,8 @@ public enum EnhancementScript {
             const allowedSuffixes = [\(quotedSuffixes)];
             if (!allowedSuffixes.some((s) => host === s || host.endsWith('.' + s))) return;
 
+            \(remotePlaybackGuardSnippet)
+
             function hasSubframeSize() {
                 return window.innerWidth >= 100 && window.innerHeight >= 56;
             }
@@ -3180,8 +3356,9 @@ public enum EnhancementScript {
                     return;
                 }
                 try {
-                    v.setAttribute('x-webkit-airplay', 'allow');
-                    if ('disableRemotePlayback' in v) v.disableRemotePlayback = false;
+                    if (!isRemotePlaybackPageManaged(v) && !v.hasAttribute('x-webkit-airplay')) {
+                        v.setAttribute('x-webkit-airplay', 'allow');
+                    }
                 } catch (_) {}
                 lastMutedState = Boolean(v.muted || v.volume === 0);
                 v.addEventListener('webkitplaybacktargetavailabilitychanged', (ev) => {
@@ -3253,18 +3430,241 @@ public enum EnhancementScript {
         """
     }
 
+    /// Zero-spoofing OS Location Services bridge shim for macOS 14–26 fallback (`atDocumentStart`, `forMainFrameOnly: true`).
+    /// Leaves `navigator.geolocation` completely untouched on non-allowlisted hosts, auth subdomains, subframes, and non-HTTPS origins.
+    public static let geolocationShimScript: String = """
+    (() => {
+        if (window !== window.top || location.protocol !== 'https:') return;
+        const rawHost = (location.hostname || '').trim().toLowerCase().replace(/\\.+$/, '');
+        if (!rawHost) return;
+
+        const TRUSTED_ROOTS = [
+            'tv.youtube.com',
+            'youtube.com',
+            'fubo.tv',
+            'sling.com',
+            'espn.com',
+            'nfl.com',
+            'mlb.com',
+            'nba.com',
+            'peacocktv.com',
+            'paramountplus.com',
+            'hulu.com',
+            'hbomax.com',
+            'max.com',
+            'primevideo.com',
+            'amazon.com'
+        ];
+        const matchedRoot = TRUSTED_ROOTS.find((root) => rawHost === root || rawHost.endsWith('.' + root));
+        if (!matchedRoot) return;
+        if (rawHost !== matchedRoot) {
+            const prefixPart = rawHost.slice(0, rawHost.length - matchedRoot.length - 1);
+            const subLabels = prefixPart.split('.');
+            const BLOCKED_AUTH_LABELS = new Set([
+                'accounts', 'account', 'idmsa', 'auth', 'login', 'signin', 'sign-in',
+                'sso', 'identity', 'id', 'ids', 'passport', 'oauth', 'myaccount',
+                'consent', 'passwords', 'register'
+            ]);
+            if (subLabels.some((lbl) => BLOCKED_AUTH_LABELS.has(lbl))) return;
+        }
+
+        if (window.__ytmacGeolocationShimInstalled) return;
+        window.__ytmacGeolocationShimInstalled = true;
+
+        let nextRequestId = 1;
+        let nextWatchId = 1;
+        const pending = new Map();
+        const activeWatches = new Map();
+
+        function makeError(code, message) {
+            return {
+                code,
+                message: String(message || 'Location unavailable'),
+                PERMISSION_DENIED: 1,
+                POSITION_UNAVAILABLE: 2,
+                TIMEOUT: 3
+            };
+        }
+
+        function allocateRequestId() {
+            const id = nextRequestId;
+            nextRequestId = nextRequestId >= 1000000 ? 1 : (nextRequestId + 1);
+            return id;
+        }
+
+        function startRequest(action, successCallback, errorCallback, options) {
+            if (typeof successCallback !== 'function') {
+                throw new TypeError('Failed to execute geolocation request: callback is not a function.');
+            }
+            const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageHandlerName);
+            if (!handler) {
+                if (typeof errorCallback === 'function') {
+                    setTimeout(() => errorCallback(makeError(2, 'Location bridge unavailable.')), 0);
+                }
+                return null;
+            }
+
+            const rawTimeout = options && typeof options.timeout === 'number' && Number.isFinite(options.timeout)
+                ? options.timeout
+                : 15000;
+            if (rawTimeout <= 0) {
+                if (typeof errorCallback === 'function') {
+                    setTimeout(() => errorCallback(makeError(3, 'Geolocation request timed out.')), 0);
+                }
+                return null;
+            }
+
+            const requestId = allocateRequestId();
+            const timeoutMs = Math.min(Math.max(rawTimeout, 1000), 60000);
+            const watchId = action === 'watchPosition' ? (nextWatchId++) : null;
+
+            const timerId = setTimeout(() => {
+                const entry = pending.get(requestId);
+                if (!entry) return;
+                pending.delete(requestId);
+                if (entry.watchId !== null) {
+                    activeWatches.delete(entry.watchId);
+                }
+                if (typeof entry.error === 'function') {
+                    entry.error(makeError(3, 'Geolocation request timed out.'));
+                }
+            }, timeoutMs);
+
+            pending.set(requestId, {
+                success: successCallback,
+                error: typeof errorCallback === 'function' ? errorCallback : null,
+                watchId,
+                timerId
+            });
+            if (watchId !== null) {
+                activeWatches.set(watchId, requestId);
+            }
+
+            handler.postMessage({
+                event: 'geolocationRequest',
+                requestId,
+                action,
+                enableHighAccuracy: Boolean(options && options.enableHighAccuracy)
+            });
+
+            return watchId;
+        }
+
+        const resolveFn = (requestId, payload) => {
+            const numericId = typeof requestId === 'number' ? requestId : Number(requestId);
+            if (!Number.isInteger(numericId) || numericId < 1 || numericId > 1000000) return;
+            const entry = pending.get(numericId);
+            if (!entry) return;
+            pending.delete(numericId);
+            if (entry.timerId) {
+                clearTimeout(entry.timerId);
+            }
+            if (entry.watchId !== null) {
+                activeWatches.delete(entry.watchId);
+            }
+
+            if (payload && payload.ok === true && payload.coords && Number.isFinite(Number(payload.coords.latitude)) && Number.isFinite(Number(payload.coords.longitude))) {
+                const c = payload.coords;
+                const position = {
+                    coords: {
+                        latitude: Number(c.latitude),
+                        longitude: Number(c.longitude),
+                        accuracy: Number.isFinite(Number(c.accuracy)) ? Number(c.accuracy) : 0,
+                        altitude: (c.altitude === null || c.altitude === undefined || !Number.isFinite(Number(c.altitude))) ? null : Number(c.altitude),
+                        altitudeAccuracy: (c.altitudeAccuracy === null || c.altitudeAccuracy === undefined || !Number.isFinite(Number(c.altitudeAccuracy))) ? null : Number(c.altitudeAccuracy),
+                        heading: (c.heading === null || c.heading === undefined || !Number.isFinite(Number(c.heading))) ? null : Number(c.heading),
+                        speed: (c.speed === null || c.speed === undefined || !Number.isFinite(Number(c.speed))) ? null : Number(c.speed)
+                    },
+                    timestamp: Number.isFinite(Number(payload.timestamp)) ? Number(payload.timestamp) : Date.now()
+                };
+                try {
+                    entry.success(position);
+                } catch (_) {}
+            } else if (typeof entry.error === 'function') {
+                const code = (payload && Number.isInteger(payload.code) && payload.code >= 1 && payload.code <= 3) ? payload.code : 1;
+                const message = (payload && typeof payload.message === 'string') ? payload.message : 'Location permission denied.';
+                try {
+                    entry.error(makeError(code, message));
+                } catch (_) {}
+            }
+        };
+
+        try {
+            Object.defineProperty(window, '__ytmacResolveGeolocation', {
+                value: resolveFn,
+                writable: false,
+                configurable: true
+            });
+        } catch (_) {
+            window.__ytmacResolveGeolocation = resolveFn;
+        }
+
+        const shimGeolocation = {
+            getCurrentPosition(successCallback, errorCallback, options) {
+                startRequest('getCurrentPosition', successCallback, errorCallback, options);
+            },
+            watchPosition(successCallback, errorCallback, options) {
+                const watchId = startRequest('watchPosition', successCallback, errorCallback, options);
+                return watchId !== null ? watchId : (nextWatchId++);
+            },
+            clearWatch(watchId) {
+                const requestId = activeWatches.get(watchId);
+                if (requestId === undefined) return;
+                activeWatches.delete(watchId);
+                const entry = pending.get(requestId);
+                if (entry) {
+                    if (entry.timerId) clearTimeout(entry.timerId);
+                    pending.delete(requestId);
+                }
+                const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageHandlerName);
+                if (handler) {
+                    handler.postMessage({
+                        event: 'geolocationRequest',
+                        requestId,
+                        action: 'clearWatch'
+                    });
+                }
+            }
+        };
+
+        try {
+            Object.defineProperty(navigator, 'geolocation', {
+                get: () => shimGeolocation,
+                configurable: true
+            });
+        } catch (_) {
+            try {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition = shimGeolocation.getCurrentPosition;
+                    navigator.geolocation.watchPosition = shimGeolocation.watchPosition;
+                    navigator.geolocation.clearWatch = shimGeolocation.clearWatch;
+                }
+            } catch (_) {}
+        }
+    })();
+    """
+
     /// Triggers WebKit's native element-level AirPlay target picker when supported, returning a structured
     /// status string (`'ok'`, `'mse_unsupported'`, `'unavailable'`, or `'no_video'`) so UI never fails silently.
     public static let showAirPlayPickerScript = """
     (() => {
         \(resolveMainVideoSnippet)
         if (!v) return 'no_video';
-        try {
-            v.setAttribute('x-webkit-airplay', 'allow');
-            if ('disableRemotePlayback' in v) v.disableRemotePlayback = false;
-        } catch (_) {}
+        \(remotePlaybackGuardSnippet)
+        const explicitlyDisabled = isRemotePlaybackExplicitlyDisabled(v);
+        const isManagedMS = isManagedMediaSourceVideo(v);
+        const hasAltSource = hasAirPlayAlternateSource(v);
+        const remoteDisabled = explicitlyDisabled || (isManagedMS && !hasAltSource);
+        if (!explicitlyDisabled && !isManagedMS && !v.hasAttribute('x-webkit-airplay')) {
+            try {
+                v.setAttribute('x-webkit-airplay', 'allow');
+            } catch (_) {}
+        }
         const src = String(v.currentSrc || v.src || '');
-        const isMSEBlob = src.startsWith('blob:');
+        const isMSEBlob = (src.startsWith('blob:') && !hasAltSource) || (isManagedMS && !hasAltSource) || explicitlyDisabled;
+        if (remoteDisabled && !v.webkitCurrentPlaybackTargetIsWireless) {
+            return 'mse_unsupported';
+        }
         if (typeof v.webkitShowPlaybackTargetPicker === 'function') {
             if (isMSEBlob && !v.webkitCurrentPlaybackTargetIsWireless) {
                 try {

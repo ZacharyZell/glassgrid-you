@@ -55,6 +55,9 @@ public final class AppCoordinator {
     private var calendarDayObserver: (any NSObjectProtocol)?
 
     @ObservationIgnored
+    private var didBecomeActiveObserver: (any NSObjectProtocol)?
+
+    @ObservationIgnored
     private var midnightRolloverTask: Task<Void, Never>?
 
     @ObservationIgnored
@@ -89,6 +92,24 @@ public final class AppCoordinator {
 
     @ObservationIgnored
     public let suggestClient = YouTubeSuggestClient()
+
+    public let geolocationBridge = StreamingGeolocationBridge()
+
+    public var locationAuthorizationStatus: StreamingLocationAuthStatus {
+        geolocationBridge.authorizationStatus
+    }
+
+    public func refreshStreamingLocationStatus() {
+        geolocationBridge.refreshStatus()
+    }
+
+    public func requestStreamingLocationPermission() {
+        geolocationBridge.requestAuthorizationIfNeeded()
+    }
+
+    public func openLocationPrivacySystemSettings() {
+        geolocationBridge.openSystemLocationSettings()
+    }
 
     @ObservationIgnored
     private let globalHotKeyManager = GlobalHotKeyManager()
@@ -155,6 +176,15 @@ public final class AppCoordinator {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.handleCalendarDayDidChange()
+            }
+        }
+        didBecomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.geolocationBridge.refreshStatus()
             }
         }
         scheduleMidnightRolloverTask()
@@ -475,6 +505,10 @@ public final class AppCoordinator {
             NotificationCenter.default.removeObserver(calendarDayObserver)
             self.calendarDayObserver = nil
         }
+        if let didBecomeActiveObserver {
+            NotificationCenter.default.removeObserver(didBecomeActiveObserver)
+            self.didBecomeActiveObserver = nil
+        }
         systemPlaybackGuard.stop()
         globalHotKeyManager.unregisterAll()
         notchHUD.shutdown()
@@ -576,6 +610,7 @@ public final class AppCoordinator {
             await store.removeData(ofTypes: allTypes, for: records)
         }
         await syncThemeCookieToWebKitStore()
+        settings.clearAllCapturedSubscriptionItems()
 
         for controller in openWindows {
             controller.reloadAllTabsToStartupDestination()
@@ -625,6 +660,9 @@ public final class AppCoordinator {
         }
 
         settings.setServiceSignedIn(service.id, signedIn: false)
+        if service.id == "youtube" {
+            settings.clearAllCapturedSubscriptionItems()
+        }
 
         // Safely reload eligible open tabs belonging to the reset service (never mutate fullscreen or sleeping/lazy tabs).
         for controller in openWindows where !controller.hasLiveFullscreenTab {
@@ -1002,6 +1040,7 @@ public final class AppCoordinator {
             isSidebarVisible: settings.isSidebarVisible,
             compactHeaderMode: settings.compactHeaderMode,
             showHomeShelf: settings.showHomeShelf,
+            useNativeHomeScreen: settings.useNativeHomeScreen,
             showMenuBarControls: settings.showMenuBarControls,
             notchMediaHUDEnabled: settings.notchMediaHUDEnabled,
             startupDestination: settings.startupDestination,
@@ -1106,6 +1145,7 @@ public final class AppCoordinator {
         settings.isSidebarVisible = s.isSidebarVisible
         settings.compactHeaderMode = s.compactHeaderMode
         settings.showHomeShelf = s.showHomeShelf
+        settings.useNativeHomeScreen = s.useNativeHomeScreen
         settings.showMenuBarControls = s.showMenuBarControls
         settings.notchMediaHUDEnabled = s.notchMediaHUDEnabled
         settings.startupDestination = s.startupDestination
@@ -1299,6 +1339,12 @@ public final class AppCoordinator {
             guard let self else { return }
             for controller in self.openWindows {
                 controller.applyConfigToAllTabs()
+            }
+        }
+        settings.onNativeHomeScreenSettingDidChange = { [weak self] enabled in
+            guard let self else { return }
+            for controller in self.openWindows {
+                controller.handleNativeHomeScreenSettingChanged(enabled: enabled)
             }
         }
         settings.onWindowPreferencesDidChange = { [weak self] in
@@ -1764,6 +1810,7 @@ public final class AppCoordinator {
 
         do {
             try await WKWebsiteDataStore.remove(forIdentifier: profile.id)
+            settings.clearCapturedSubscriptionItems(for: profile.id)
             commandTarget?.showHUD(icon: "trash", message: "Cleared Data for \"\(profile.name)\"")
             return true
         } catch {
@@ -1800,6 +1847,7 @@ public final class AppCoordinator {
             }
         }
 
+        settings.clearCapturedSubscriptionItems(for: profile.id)
         settings.streamingProfiles = settings.streamingProfiles.filter { $0.id != profile.id }
         commandTarget?.showHUD(icon: "trash", message: "Deleted Profile \"\(profile.name)\"")
         return true

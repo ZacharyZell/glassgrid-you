@@ -8,13 +8,31 @@ public struct ChannelInboxEntry: Identifiable, Equatable, Hashable, Codable, Sen
     public let channelName: String
     public let channelID: String
     public let publishedAt: Date?
+    public let viewCount: Int?
+    public let ratingCount: Int?
+    public let isShort: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case videoID
+        case title
+        case channelName
+        case channelID
+        case publishedAt
+        case viewCount
+        case ratingCount
+        case isShort
+    }
 
     public init(
         videoID: String,
         title: String,
         channelName: String,
         channelID: String,
-        publishedAt: Date? = nil
+        publishedAt: Date? = nil,
+        viewCount: Int? = nil,
+        ratingCount: Int? = nil,
+        isShort: Bool = false
     ) {
         self.id = videoID
         self.videoID = videoID
@@ -22,6 +40,32 @@ public struct ChannelInboxEntry: Identifiable, Equatable, Hashable, Codable, Sen
         self.channelName = channelName
         self.channelID = channelID
         self.publishedAt = publishedAt
+        self.viewCount = viewCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.ratingCount = ratingCount.flatMap { $0 >= 0 ? $0 : nil }
+        self.isShort = isShort
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let videoID = try container.decode(String.self, forKey: .videoID)
+        let decodedID = try container.decodeIfPresent(String.self, forKey: .id) ?? videoID
+        let title = try container.decode(String.self, forKey: .title)
+        let channelName = try container.decodeIfPresent(String.self, forKey: .channelName) ?? ""
+        let channelID = try container.decodeIfPresent(String.self, forKey: .channelID) ?? ""
+        let publishedAt = try container.decodeIfPresent(Date.self, forKey: .publishedAt)
+        let viewCount = try container.decodeIfPresent(Int.self, forKey: .viewCount).flatMap { $0 >= 0 ? $0 : nil }
+        let ratingCount = try container.decodeIfPresent(Int.self, forKey: .ratingCount).flatMap { $0 >= 0 ? $0 : nil }
+        let isShort = try container.decodeIfPresent(Bool.self, forKey: .isShort) ?? false
+
+        self.id = decodedID
+        self.videoID = videoID
+        self.title = title
+        self.channelName = channelName
+        self.channelID = channelID
+        self.publishedAt = publishedAt
+        self.viewCount = viewCount
+        self.ratingCount = ratingCount
+        self.isShort = isShort
     }
 
     public var watchURL: URL? {
@@ -280,6 +324,9 @@ private final class AtomFeedParserDelegate: NSObject, XMLParserDelegate {
     private var channelName = ""
     private var channelID = ""
     private var publishedRaw = ""
+    private var viewCount: Int?
+    private var ratingCount: Int?
+    private var isShort = false
 
     init(defaultChannelID: String, limit: Int) {
         self.defaultChannelID = defaultChannelID
@@ -305,8 +352,34 @@ private final class AtomFeedParserDelegate: NSObject, XMLParserDelegate {
             channelName = ""
             channelID = defaultChannelID
             publishedRaw = ""
-        } else if inEntry && elementName == "author" {
-            inAuthor = true
+            viewCount = nil
+            ratingCount = nil
+            isShort = false
+        } else if inEntry {
+            switch elementName {
+            case "author":
+                inAuthor = true
+            case "media:statistics":
+                if let rawViews = attributeDict["views"],
+                   let parsed = Int(rawViews.trimmingCharacters(in: .whitespacesAndNewlines)),
+                   parsed >= 0 {
+                    viewCount = parsed
+                }
+            case "media:starRating":
+                if let rawCount = attributeDict["count"],
+                   let parsed = Int(rawCount.trimmingCharacters(in: .whitespacesAndNewlines)),
+                   parsed >= 0 {
+                    ratingCount = parsed
+                }
+            case "link":
+                let rel = (attributeDict["rel"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                let href = (attributeDict["href"] ?? "").lowercased()
+                if rel == "alternate" && href.contains("/shorts/") {
+                    isShort = true
+                }
+            default:
+                break
+            }
         }
     }
 
@@ -356,7 +429,10 @@ private final class AtomFeedParserDelegate: NSObject, XMLParserDelegate {
                         title: cleanTitle,
                         channelName: cleanChannel,
                         channelID: channelID,
-                        publishedAt: parseISO8601Date(publishedRaw)
+                        publishedAt: parseISO8601Date(publishedRaw),
+                        viewCount: viewCount,
+                        ratingCount: ratingCount,
+                        isShort: isShort
                     )
                 )
                 if entries.count >= limit {

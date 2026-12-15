@@ -6,6 +6,28 @@
     <description>Most recent releases of GlassGrid You for macOS.</description>
     <language>en</language>
     <item>
+      <title>Version 1.10.0</title>
+      <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-10-0</sparkle:releaseNotesLink>
+      <pubDate>Tue, 15 Dec 2026 18:49:31 +0000</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>1.10.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h2>What's New in GlassGrid You 1.10.0</h2>
+        <ul>
+          <li><strong>Native Liquid Glass Home Screen (Default ON):</strong> Replaces default YouTube Home &amp; new tabs (<code>&#8984;T</code>) with your enabled <strong>Streaming Apps</strong>, velocity-ranked <strong>Trending From Your Subscriptions</strong> (Atom RSS <code>&lt;media:statistics views&gt;</code> + per-profile <code>/feed/subscriptions</code> capture), <strong>Continue Watching</strong>, and a 1-click <strong>Browse YouTube Web</strong> button.</li>
+          <li><strong>Apple TV+ (<code>tv.apple.com</code>) &amp; WebKit <code>ManagedMediaSource</code> Playback Fix:</strong> Preserves page-managed <code>disableRemotePlayback</code> and <code>x-webkit-airplay=&quot;deny&quot;</code> attributes so 4K Dolby Vision FairPlay episodes play smoothly instead of stalling on a black screen, plus service-agnostic AirPlay fallback wording.</li>
+          <li><strong>Instant Mouse-Click Omnibox Focus (<code>&#8984;L</code>):</strong> Decouples edit state from AppKit <code>@FocusState</code> inside one stable outer Liquid Glass capsule so clicking anywhere in the search pill lets you type immediately.</li>
+          <li><strong>Opt-In Real macOS Location Services for Live TV (OFF by Default):</strong> Uses genuine macOS <code>CoreLocation</code> / macOS 27 WebKit geolocation strictly on allowlisted HTTPS Live TV &amp; sports hosts like <code>tv.youtube.com</code> (zero GPS spoofing), backed by 214 Swift tests + 14 Stream Deck plugin tests.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://updates.glassgridyou.com/GlassGrid-You-1.10.0.dmg"
+        sparkle:edSignature="0GlEg0pM3UwRrmJthpeOs6rvJWPS1v/BY+W08RMPQCGInFwnddLLMoU3enWhHr4IPfpAHf4ZarndTDk/KaUBDA=="
+        length="12266657"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>Version 1.9.0</title>
       <sparkle:releaseNotesLink>https://glassgridyou.com/changelog.html#v1-9-0</sparkle:releaseNotesLink>
       <pubDate>Sun, 06 Dec 2026 01:06:41 +0000</pubDate>

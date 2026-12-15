@@ -95,7 +95,7 @@
 
         <ul class="trust-strip" aria-label="Key product highlights">
           <li>macOS 14.0+</li>
-          <li>Apple Notarized v1.9.0</li>
+          <li>Apple Notarized v1.10.0</li>
           <li>Sparkle 2 EdDSA</li>
           <li>Zero Electron</li>
           <li>Free v1.x Updates</li>
@@ -205,13 +205,13 @@
 
           <article class="showcase" id="services">
             <div class="showcase-copy">
-              <span class="section-label">18 Services · Video Only &amp; AirPlay (<a href="changelog.html#v1-9-0">v1.9.0</a>)</span>
-              <h3>18 Streaming Services, Video Only Mode &amp; Native AirPlay.</h3>
-              <p>Pick your favorite streaming services once and launch them cleanly—every active video renders edge-to-edge on playback while browse, guide, and sign-in pages stay full-featured.</p>
+              <span class="section-label">Native Home, 18 Services &amp; Live TV Location (<a href="changelog.html#v1-10-0">v1.10.0</a>)</span>
+              <h3>Native Liquid Glass Home Screen, 18 Services &amp; Live TV Location.</h3>
+              <p>Open into a native Liquid Glass Home hub for your streaming apps and trending subscription feeds, watch Apple TV+ and YouTube TV FairPlay streams smoothly, and optionally enable real macOS Location Services for local Live TV market verification.</p>
               <ul class="feature-bullets">
-                <li><strong>18-Service Hub &amp; Safari Fallback Badges:</strong> Select across Video &amp; Live TV, Movies &amp; Shows, and Live Sports, with hardened Prime Video storefront OAuth, Crunchyroll iframe support, per-service login reset, and clear <strong>Safari Fallback</strong> labels for protected titles.</li>
-                <li><strong>Video Only Mode (<kbd>⌘⇧B</kbd>):</strong> Automatically isolates the native HTML5 player on watch pages—preserving native scrubbers, captions, and DRM, while keeping <strong>Disney+, Netflix, Hulu</strong>, and <strong>YouTube TV</strong> in passive FairPlay-safe passthrough mode for reliable windowed, Multiview, and Mini-Player playback.</li>
-                <li><strong>Native AirPlay Video, Audio &amp; TV Displays:</strong> Trigger macOS AirPlay Video casting, monitor live CoreAudio AirPlay output, or send your entire Multiview window to an AirPlay TV or external monitor from the <code>•••</code> Controls menu or Mini-Player.</li>
+                <li><strong>Native Liquid Glass Home Screen (Default ON):</strong> Replaces cluttered web Home feeds on Home &amp; new tabs (<kbd>⌘T</kbd>) with <strong>Your Streaming Apps</strong> (1-click launch, hover Multiview <code>+</code>, signed-in dot), velocity-ranked <strong>Trending From Your Subscriptions</strong> (Atom RSS + per-profile <code>/feed/subscriptions</code> with DeArrow &amp; <em>Hide Watched</em>), and <strong>Continue Watching</strong>&mdash;plus 1-click <strong>Browse YouTube Web</strong> &amp; <strong>Native Home</strong> pill toggle.</li>
+                <li><strong>18-Service Hub, Apple TV+ <code>ManagedMediaSource</code> Fix &amp; Video Only (<kbd>⌘⇧B</kbd>):</strong> Preserves page-managed <code>disableRemotePlayback</code> and <code>x-webkit-airplay=&quot;deny&quot;</code> so Apple TV+ (<code>tv.apple.com</code>) FairPlay 4K streams play cleanly, alongside <strong>Video Only Mode</strong>, honest <strong>Safari Fallback</strong> labels, and service-agnostic AirPlay Display guidance in <code>•••</code>.</li>
+                <li><strong>Opt-In Real macOS Location Services for Live TV (Off by Default):</strong> Uses genuine macOS Location Services (<code>CoreLocation</code> + macOS 27 WebKit permission, zero GPS spoofing) gated by a strict HTTPS main-frame allowlist (<code>tv.youtube.com</code> &amp; trusted sports broadcasters) so YouTube TV verifies local games cleanly.</li>
               </ul>
             </div>
             <div class="showcase-media">
@@ -229,17 +229,17 @@
 
           <article class="showcase showcase--reverse" id="automation">
             <div class="showcase-copy">
-              <span class="section-label">One-Shot Plugins, Backup &amp; AI · <a href="changelog.html#v1-9-0">Updated in v1.9.0</a></span>
+              <span class="section-label">One-Shot Plugins, Backup &amp; AI · <a href="changelog.html#v1-10-0">Updated for v1.10.0</a></span>
               <h3>1-Click Stream Deck, Raycast, <code>.glassgrid</code> Sync &amp; 50 MCP Tools.</h3>
               <p>Install hardware plugins, Raycast Script Commands, the <code>glassgrid</code> CLI symlink, or every detected AI assistant in a single click inside <strong>Settings &rarr; AI &amp; Automation</strong>—plus zero-secret <code>.glassgrid</code> Multi-Mac Backup &amp; Sync in <strong>Settings &rarr; Account &amp; Data</strong>.</p>
               <ul class="feature-bullets">
-                <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (<code>v1.9.0.0</code>, 10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
+                <li><strong>One-Click Plugins &amp; Zero-Paste Stream Deck:</strong> Click <strong>Install</strong> for the bundled 11-action <strong>Elgato Stream Deck Plugin</strong> (<code>v1.10.0.0</code>, 10 keypad actions + Stream Deck+ Dial with zero-token-paste auto-discovery of <code>http-token</code> + <code>http-connection.json</code> &amp; automatic <code>401</code> token-rotation recovery), <strong>Install</strong> for the <strong>8-command zero-dependency Raycast Script Pack</strong> (including <code>now-playing.sh</code> + bundled icon), or <strong>Link CLI</strong> for a fail-closed <code>~/.local/bin/glassgrid</code> symlink.</li>
                 <li><strong>Connect All Detected AI Clients &amp; 50 MCP Tools:</strong> One-click <strong>Connect All Detected</strong> configures <strong>Claude Desktop, Claude Code, Gemini CLI, Antigravity, and Grok CLI</strong> atomically (<code>0600</code>, <code>O_NOFOLLOW</code>, zero secrets in configs) alongside 50 MCP tools (adding <code>list_profiles</code>, <code>open_window_with_profile</code>, <code>list_game_reminders</code>, <code>set_game_reminder</code>, and <code>toggle_live_chat</code>), 5 read-only resources, 14 Siri App Intents, and customizable Carbon global hotkeys.</li>
-                <li><strong>Zero-Secret <code>.glassgrid</code> Multi-Mac Sync &amp; Zero-Trust Local Security:</strong> Export or Merge/Replace workspaces, profile metadata, presets, bookmarks, pins, folders, enabled services, and display/playback preferences with zero cookies or tokens—paired with owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
+                <li><strong>Zero-Secret <code>.glassgrid</code> Multi-Mac Sync &amp; Zero-Trust Local Security:</strong> Export or Merge/Replace workspaces, profile metadata, presets, bookmarks, pins, folders, enabled services, and display/playback preferences (including <code>Use Native Home Screen</code>, never cookies, tokens, or location settings) with owner-only UNIX socket IPC, strict <code>127.0.0.1</code> Streamable HTTP, and permanent blocks on cookies, logins, arbitrary JS, and site-data wipes.</li>
               </ul>
               <div class="showcase-actions">
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.9.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin</a>
-                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.9.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-StreamDeck-v1.10.0.streamDeckPlugin" target="_blank" rel="noopener noreferrer">Download Stream Deck Plugin (v1.10.0)</a>
+                <a class="btn btn-glass btn-sm" href="https://updates.glassgridyou.com/plugins/GlassGrid-You-Raycast-Scripts-v1.10.0.zip" target="_blank" rel="noopener noreferrer">Download Raycast Script Pack (v1.10.0)</a>
                 <a class="btn btn-glass btn-sm" href="guide.html#one-shot-downloads">Setup Guide &amp; SHA-256 &rarr;</a>
               </div>
             </div>
@@ -269,7 +269,7 @@
               <h3>Spotlight Command Palette, Inter Typography &amp; Multi-Window.</h3>
               <p>Navigate your entire streaming library without touching the mouse, in synchronized Day and Night Liquid Glass chrome with bundled Inter v4.1 typography and WCAG 2.1 AA contrast built for macOS.</p>
               <ul class="feature-bullets">
-                <li><strong>Single Search Bar &amp; Trimmed Top-Right Toolbar:</strong> Clean web chrome hides YouTube&rsquo;s redundant search box while keeping notifications &amp; account intact; the split Omnibox pairs <kbd>⌘L</kbd> URL editing with a dedicated <kbd>⌘K</kbd> Command Palette button beside a calm 5-button trailing toolbar (Multiview, Mini-Player, Companion Drawer, Compact Header, and <code>•••</code> Controls).</li>
+                <li><strong>Single Search Bar, Instant Mouse-Click Omnibox (<kbd>⌘L</kbd>) &amp; Trimmed Toolbar:</strong> Clean web chrome hides YouTube&rsquo;s redundant search box while keeping notifications &amp; account intact; clicking anywhere inside the header search pill immediately focuses URL editing (<kbd>⌘L</kbd>) beside a dedicated <kbd>⌘K</kbd> Command Palette button and calm 5-button trailing toolbar (Multiview, Mini-Player, Companion Drawer, Compact Header, and <code>•••</code> Controls).</li>
                 <li><strong>Compact Single-Row Header (<kbd>⌘⌥\</kbd> · v1.3.0):</strong> Collapse stacked multi-row chrome (<code>118–170pt</code>) into a single <code>52pt</code> Liquid Glass bar with inline tabs, in-place Smart Omnibox morphing, a compact <code>⊞ N</code> Multiview pill, narrow Split Screen folding, preserved drag gutters on the <code>26pt</code> traffic-light axis, and automatic Live Pulse background-polling pause when collapsed.</li>
                 <li><strong>Context-Aware <code>+</code> Add-to-Grid &amp; Tab Picker:</strong> Header <kbd>+</kbd> and Tab Strip <kbd>+</kbd> default to <strong>New Tab</strong> in single view and <strong>Add to Grid</strong> during Multiview—browsing all 18 streaming services, 8 deduplicated Sports/Fantasy/Markets sites, Saved Multiview Presets, Open Tabs, Pinned Channels, Clipboard URLs, and custom HTTPS URLs.</li>
                 <li><strong>Spotlight Command Palette (<kbd>⌘K</kbd>) &amp; Grouped Shortcuts:</strong> Jump across open tabs, all 18 enabled Streaming Services (badged <strong>Safari Fallback</strong> where applicable), Add-to-Multiview actions, Continue Watching, saved presets, channel folders, and cookieless search suggestions—with every shortcut organized into 4 groups in <strong>Settings &rarr; Shortcuts</strong>.</li>
@@ -385,35 +385,35 @@
 
         <div class="pricing-grid">
           <div class="pricing-card pricing-card--featured">
-            <span class="pricing-kicker">Recommended · Instant Install (v1.9.0)</span>
+            <span class="pricing-kicker">Recommended · Instant Install (v1.10.0)</span>
             <h3>Notarized macOS Installer</h3>
             <div class="price-row">
               <span class="price-amount">$12</span>
               <span class="price-note">one-time · free v1.x updates</span>
             </div>
-            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.9.0 (Build 15)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
+            <p class="pricing-desc">Latest signed &amp; Apple-notarized release is <strong>v1.10.0 (Build 16)</strong>—includes free automatic Sparkle 2 updates for every future v1.x release.</p>
             <ul class="pricing-list">
-              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (12,055,220 bytes)</li>
+              <li>Signed &amp; Apple-Notarized macOS <code>.dmg</code> (12,266,657 bytes)</li>
               <li>Zero Xcode or command-line setup required</li>
               <li>Sparkle 2 EdDSA-verified automatic updates</li>
-              <li>Includes UX &amp; Navigation Audit Polish (Single Search Bar, Unified Chat Drawer, 5-Button Toolbar, Video Only &amp; Safari Fallback), Multi-Account Profiles, Game-Start Auto-Tune, 5%–60% Ducking, <code>.glassgrid</code> Sync, ⌘J Flip, Workspaces &amp; 1-Click Plugins</li>
+              <li>Includes Native Liquid Glass Home Screen (Apps + Subscription Trends), Apple TV+ FairPlay Playback Fix, Instant ⌘L Omnibox Focus, Opt-In Live TV Location Services, Multi-Account Profiles, Game-Start Auto-Tune, Ducking, <code>.glassgrid</code> Sync &amp; 1-Click Plugins</li>
               <li>Directly supports independent macOS development</li>
             </ul>
             <a class="btn btn-primary" href="https://buy.polar.sh/polar_cl_hrRm8ICI2Rcxj2eekSvW7EA6mN6GQHzJypUaN4AEVYb" target="_blank" rel="noopener noreferrer">Download for macOS — $12</a>
           </div>
 
           <div class="pricing-card pricing-card--muted">
-            <span class="pricing-kicker">Open Source · MIT License (v1.9.0 on main)</span>
+            <span class="pricing-kicker">Open Source · MIT License (v1.10.0 on main)</span>
             <h3>Build from Source</h3>
             <div class="price-row">
               <span class="price-amount">$0</span>
               <span class="price-note">forever · full Swift 6 repo</span>
             </div>
-            <p class="pricing-desc">Matches <strong>v1.9.0 (Build 15)</strong> on <code>main</code>—clone or install sandbox-clean offline via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>, zero <code>node</code> required).</p>
+            <p class="pricing-desc">Matches <strong>v1.10.0 (Build 16)</strong> on <code>main</code> (<a href="changelog.html#v1-10-0">release diff</a>)—clone or install sandbox-clean offline via Homebrew (<code>brew tap ZacharyZell/tap &amp;&amp; brew install glassgrid-you</code>, zero <code>node</code> required).</p>
             <ul class="pricing-list">
               <li>100% identical feature set—zero locked pro tiers</li>
               <li>Clean SwiftPM, <code>./scripts/bundle.sh</code> &amp; offline Homebrew tap (Sparkle 2.10.1)</li>
-              <li>202 Swift tests + 14 Stream Deck plugin tests</li>
+              <li>214 Swift tests + 14 Stream Deck plugin tests</li>
               <li>MIT licensed for personal hacking and contributions</li>
             </ul>
             <a class="btn btn-glass" href="https://github.com/ZacharyZell/glassgrid-you" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
@@ -444,7 +444,7 @@
           <details class="faq-item">
             <summary>Which streaming services &amp; DRM platforms work natively—and how does Video Only work?</summary>
             <div class="faq-answer">
-              <p>Because GlassGrid You uses Apple's native WebKit engine rather than Electron/Chromium, it supports Safari desktop compatibility, 4K 60fps HDR10, YouTube Premium, YouTube TV FairPlay DRM, Twitch, ESPN, NFL+, MLB.tv, NBA, Peacock, Paramount+, Fubo, and Sling natively. Seven subscription services that enforce strict Safari-only CDM checks on macOS (Prime Video, Disney+, Hulu, HBO Max, Apple TV+, Netflix, and Crunchyroll) are clearly labeled <strong>Safari Fallback</strong> with 1-click <strong>Open in Safari</strong> fallback. <strong>Video Only Mode</strong> (<kbd>⌘⇧B</kbd>) promotes watch players where appropriate while keeping Disney+, Netflix, Hulu, and YouTube TV in passive FairPlay-safe passthrough mode and leaving home and login pages untouched.</p>
+              <p>Because GlassGrid You uses Apple's native WebKit engine rather than Electron/Chromium, it supports Safari desktop compatibility, 4K 60fps HDR10, YouTube Premium, YouTube TV FairPlay DRM (plus optional genuine macOS Location Services in <strong>Settings &rarr; General</strong> for local market verification), Twitch, ESPN, NFL+, MLB.tv, NBA, Peacock, Paramount+, Fubo, and Sling natively. Seven subscription services that enforce strict Safari-only CDM checks on macOS (Prime Video, Disney+, Hulu, HBO Max, Apple TV+, Netflix, and Crunchyroll) are clearly labeled <strong>Safari Fallback</strong> with 1-click <strong>Open in Safari</strong> fallback, while preserving page-managed <code>ManagedMediaSource</code> flags for Apple TV+ FairPlay playback. <strong>Video Only Mode</strong> (<kbd>⌘⇧B</kbd>) promotes watch players where appropriate while keeping Disney+, Netflix, Hulu, and YouTube TV in passive FairPlay-safe passthrough mode and leaving home and login pages untouched.</p>
             </div>
           </details>
 
@@ -486,7 +486,7 @@
           <details class="faq-item">
             <summary>Does GlassGrid You collect any analytics or personal data?</summary>
             <div class="faq-answer">
-              <p>No. GlassGrid You has zero telemetry, zero analytics SDKs, and zero developer backend servers. Your sign-in session stays in your Mac's local WebKit store. Optional features like SponsorBlock (off by default, k-anonymous 4-character SHA-256 video ID prefix), Return YouTube Dislike (off by default, read-only lookup attributed to <a href="https://returnyoutubedislike.com" target="_blank" rel="noopener noreferrer">returnyoutubedislike.com</a>), and cookieless search autocomplete can be toggled anytime in Settings. Read our full <a href="privacy.html">Privacy Policy</a>.</p>
+              <p>No. GlassGrid You has zero telemetry, zero analytics SDKs, and zero developer backend servers. Your sign-in session stays in your Mac's local WebKit store. Optional features like Live TV Location Services (off by default, genuine macOS coordinates shared only with allowlisted HTTPS live TV origins, zero GPS spoofing), SponsorBlock (off by default, k-anonymous 4-character SHA-256 video ID prefix), Return YouTube Dislike (off by default, read-only lookup attributed to <a href="https://returnyoutubedislike.com" target="_blank" rel="noopener noreferrer">returnyoutubedislike.com</a>), and cookieless search autocomplete can be toggled anytime in Settings. Read our full <a href="privacy.html">Privacy Policy</a>.</p>
             </div>
           </details>
 

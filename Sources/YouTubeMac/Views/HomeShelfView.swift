@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import YouTubeMacCore
 
-/// Sleek collapsible Liquid Glass Continue Watching card shared between the compact Home Shelf and Populated Home Dashboard.
-private struct ContinueWatchingCardView: View {
+/// Sleek collapsible Liquid Glass Continue Watching card shared between the compact Home Shelf and Native Home Screen.
+struct ContinueWatchingCardView: View {
     let item: ContinueWatchingItem
     let thumbnailURL: URL?
     let fallbackThumbnailURL: URL?
@@ -140,8 +140,8 @@ private struct ContinueWatchingCardView: View {
     }
 }
 
-/// Interactive Suggested Content card for the Populated Home Dashboard.
-private struct SuggestedVideoCardView: View {
+/// Interactive Suggested Content card shared between Home Shelf fallback and Native Home Screen.
+struct SuggestedVideoCardView: View {
     let video: SuggestedVideoItem
     let thumbnailURL: URL?
     let fallbackThumbnailURL: URL?
@@ -240,7 +240,7 @@ private struct SuggestedVideoCardView: View {
 }
 
 /// Compact Liquid Glass pill button for quick feed filters & channels.
-private struct LiquidGlassFilterPill: View {
+struct LiquidGlassFilterPill: View {
     let title: String
     var systemImage: String? = nil
     var badgeText: String? = nil
@@ -304,6 +304,11 @@ struct HomeShelfBarView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LiquidGlassGroup(spacing: 6) {
                         HStack(spacing: 6) {
+                            if controller.settings.useNativeHomeScreen && controller.isTabBypassingNativeHome(controller.selectedTabID) {
+                                LiquidGlassFilterPill(title: "Native Home", systemImage: "house.fill") {
+                                    controller.showNativeHomeForSelectedTab()
+                                }
+                            }
                             LiquidGlassFilterPill(title: "For You", systemImage: "sparkles", isSelected: true) {
                                 controller.navigateSelectedTab(to: .home)
                             }

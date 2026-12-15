@@ -14,10 +14,11 @@ final class CleanBoxDOMFixtureTests: XCTestCase {
         private var didAllowInitialMainLoad = false
         private var loadContinuation: CheckedContinuation<Void, Error>?
 
-        init(size: NSSize, config: DistractionFreeConfig, captureBridgeMessages: Bool = false) {
+        init(size: NSSize, config: DistractionFreeConfig, captureBridgeMessages: Bool = false, allowsAirPlay: Bool = false) {
             _ = NSApplication.shared
             self.captureBridgeMessages = captureBridgeMessages
             let wkConfig = WKWebViewConfiguration()
+            wkConfig.allowsAirPlayForMediaPlayback = allowsAirPlay
             wkConfig.userContentController.addUserScript(
                 WKUserScript(
                     source: EnhancementScript.bootstrapScript(config: config),
@@ -778,5 +779,224 @@ final class CleanBoxDOMFixtureTests: XCTestCase {
         XCTAssertEqual((trackSegs[0]["durationSeconds"] as? NSNumber)?.doubleValue, 3.5)
         XCTAssertEqual(trackSegs[0]["text"] as? String, "First textTrack cue")
         XCTAssertEqual(trackSegs[1]["text"] as? String, "Second textTrack cue")
+    }
+
+    func testManagedMediaSourceSourceOpenAndRemotePlaybackPreservation() async throws {
+        let host = OfflineFixtureHost(
+            size: NSSize(width: 1280, height: 800),
+            config: DistractionFreeConfig(),
+            allowsAirPlay: true
+        )
+        defer { host.teardown() }
+
+        // Cases A & B: Real Apple TV+ Shadow-DOM ManagedMediaSource with disableRemotePlayback = true
+        // must reach `sourceopen`, stay `disableRemotePlayback === true`, avoid `x-webkit-airplay="allow"`,
+        // and return `mse_unsupported` from `showAirPlayPickerScript` without invoking the native picker.
+        let appleTVHTML = """
+        <!DOCTYPE html>
+        <html>
+        <head><title>Watch Show - Apple TV</title></head>
+        <body>
+          <apple-tv-plus-player>
+            <amp-video-player-internal id="amp-internal"></amp-video-player-internal>
+          </apple-tv-plus-player>
+          <script>
+            const hostEl = document.getElementById('amp-internal');
+            const shadow = hostEl.attachShadow({ mode: 'open' });
+            const v = document.createElement('video');
+            v.id = 'apple-music-video-player';
+            shadow.appendChild(v);
+
+            window.__mmsSupported = typeof window.ManagedMediaSource === 'function';
+            window.__mmsOpenFired = false;
+            window.__pickerCalls = 0;
+
+            if (window.__mmsSupported) {
+                const mms = new ManagedMediaSource();
+                window.__mms = mms;
+                mms.addEventListener('sourceopen', () => {
+                    window.__mmsOpenFired = true;
+                });
+                v.disableRemotePlayback = true;
+                const src = document.createElement('source');
+                src.src = URL.createObjectURL(mms);
+                v.appendChild(src);
+                v.load();
+            }
+            window.__ytmacTestVideo = v;
+            v.webkitShowPlaybackTargetPicker = () => {
+                window.__pickerCalls += 1;
+            };
+          </script>
+        </body>
+        </html>
+        """
+
+        try await host.loadFixture(
+            html: appleTVHTML,
+            baseURL: URL(string: "https://tv.apple.com/us/show/small-prophets/umc.cmc.1")!
+        )
+
+        let mmsResult = try await host.callAsync("""
+        window.__ytmacApplyRuntime && window.__ytmacApplyRuntime();
+        const v = window.__ytmacTestVideo;
+        v.dispatchEvent(new Event('loadedmetadata', { bubbles: false }));
+        const deadline = Date.now() + 3000;
+        while (!window.__mmsOpenFired && Date.now() < deadline) {
+            await new Promise((r) => setTimeout(r, 30));
+        }
+        return {
+            mmsSupported: window.__mmsSupported,
+            openFired: window.__mmsOpenFired,
+            mmsReadyState: window.__mms ? window.__mms.readyState : 'missing',
+            disableRemotePlayback: v.disableRemotePlayback,
+            airPlayAttr: v.getAttribute('x-webkit-airplay')
+        };
+        """) as? [String: Any]
+
+        XCTAssertEqual(mmsResult?["mmsSupported"] as? Bool, true)
+        XCTAssertEqual(mmsResult?["openFired"] as? Bool, true)
+        XCTAssertEqual(mmsResult?["mmsReadyState"] as? String, "open")
+        XCTAssertEqual(mmsResult?["disableRemotePlayback"] as? Bool, true)
+        XCTAssertNil(mmsResult?["airPlayAttr"] as? String)
+
+        let pickerBlockedResult = try await host.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        XCTAssertEqual(pickerBlockedResult, "mse_unsupported")
+
+        let postPickerState = try await host.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            disableRemotePlayback: window.__ytmacTestVideo.disableRemotePlayback,
+            airPlayAttr: window.__ytmacTestVideo.getAttribute('x-webkit-airplay'),
+            mmsReadyState: window.__mms ? window.__mms.readyState : 'missing'
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual((postPickerState?["pickerCalls"] as? NSNumber)?.intValue, 0)
+        XCTAssertEqual(postPickerState?["disableRemotePlayback"] as? Bool, true)
+        XCTAssertNil(postPickerState?["airPlayAttr"] as? String)
+        XCTAssertEqual(postPickerState?["mmsReadyState"] as? String, "open")
+
+        // Case C: ManagedMediaSource with disableRemotePlayback = false + alternate HTTPS <source>
+        // invokes picker, returns `ok`, and still does NOT mutate `x-webkit-airplay`.
+        let altSourceHTML = """
+        <!DOCTYPE html>
+        <html>
+        <body>
+          <video id="alt-v"></video>
+          <script>
+            const v = document.getElementById('alt-v');
+            v.disableRemotePlayback = false;
+            const mms = new ManagedMediaSource();
+            v.srcObject = mms;
+            const alt = document.createElement('source');
+            alt.type = 'application/vnd.apple.mpegurl';
+            alt.src = 'https://example.invalid/alt.m3u8';
+            v.appendChild(alt);
+            window.__pickerCalls = 0;
+            v.webkitShowPlaybackTargetPicker = () => {
+                window.__pickerCalls += 1;
+            };
+            window.__ytmacAltVideo = v;
+          </script>
+        </body>
+        </html>
+        """
+
+        try await host.loadFixture(
+            html: altSourceHTML,
+            baseURL: URL(string: "https://tv.apple.com/us/show/small-prophets/umc.cmc.1")!
+        )
+
+        let altPickerResult = try await host.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        let altPostState = try await host.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            airPlayAttr: window.__ytmacAltVideo.getAttribute('x-webkit-airplay')
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual(altPickerResult, "ok")
+        XCTAssertEqual((altPostState?["pickerCalls"] as? NSNumber)?.intValue, 1)
+        XCTAssertNil(altPostState?["airPlayAttr"] as? String)
+
+        // Case D: Explicit `x-webkit-airplay="deny"` is preserved and picker returns `mse_unsupported` with 0 calls.
+        let denyHTML = """
+        <!DOCTYPE html>
+        <html>
+        <body>
+          <video id="deny-v" x-webkit-airplay="deny" src="https://example.invalid/stream.mp4"></video>
+          <script>
+            const v = document.getElementById('deny-v');
+            window.__pickerCalls = 0;
+            v.webkitShowPlaybackTargetPicker = () => {
+                window.__pickerCalls += 1;
+            };
+            window.__ytmacDenyVideo = v;
+          </script>
+        </body>
+        </html>
+        """
+
+        try await host.loadFixture(
+            html: denyHTML,
+            baseURL: URL(string: "https://tv.apple.com/us/show/small-prophets/umc.cmc.1")!
+        )
+
+        let denyPickerResult = try await host.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        let denyPostState = try await host.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            airPlayAttr: window.__ytmacDenyVideo.getAttribute('x-webkit-airplay')
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual(denyPickerResult, "mse_unsupported")
+        XCTAssertEqual((denyPostState?["pickerCalls"] as? NSNumber)?.intValue, 0)
+        XCTAssertEqual(denyPostState?["airPlayAttr"] as? String, "deny")
+
+        // Case E: Standard YouTube non-MMS <video> still receives `x-webkit-airplay="allow"` and opens picker.
+        let standardYTHTML = """
+        <!DOCTYPE html>
+        <html>
+        <head><title>Standard Video - YouTube</title></head>
+        <body>
+          <div id="movie_player">
+            <video class="html5-main-video" id="std-v" src="https://example.invalid/stream.mp4"></video>
+          </div>
+          <script>
+            const v = document.getElementById('std-v');
+            window.__pickerCalls = 0;
+            v.webkitShowPlaybackTargetPicker = () => {
+                window.__pickerCalls += 1;
+            };
+            window.__ytmacStdVideo = v;
+          </script>
+        </body>
+        </html>
+        """
+
+        try await host.loadFixture(
+            html: standardYTHTML,
+            baseURL: URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ")!
+        )
+
+        _ = try await host.eval("""
+        (() => {
+            window.__ytmacApplyRuntime && window.__ytmacApplyRuntime();
+            window.__ytmacStdVideo.dispatchEvent(new Event('loadedmetadata', { bubbles: false }));
+        })()
+        """)
+        let stdPickerResult = try await host.eval(EnhancementScript.showAirPlayPickerScript) as? String
+        let stdPostState = try await host.eval("""
+        (() => ({
+            pickerCalls: window.__pickerCalls,
+            airPlayAttr: window.__ytmacStdVideo.getAttribute('x-webkit-airplay')
+        }))()
+        """) as? [String: Any]
+
+        XCTAssertEqual(stdPickerResult, "ok")
+        XCTAssertEqual((stdPostState?["pickerCalls"] as? NSNumber)?.intValue, 1)
+        XCTAssertEqual(stdPostState?["airPlayAttr"] as? String, "allow")
     }
 }

@@ -100,6 +100,9 @@ public final class AppSettings {
         static let streamingProfiles = "ytmac.streamingProfiles"
         static let gameReminders = "ytmac.gameReminders"
         static let liveChatDrawerWidth = "ytmac.liveChatDrawerWidth"
+        static let useNativeHomeScreen = "ytmac.useNativeHomeScreen"
+        static let allowStreamingLocationServices = "ytmac.allowStreamingLocationServices"
+        static let capturedSubscriptionFeedItemsByProfile = "ytmac.capturedSubscriptionFeedItemsByProfile"
     }
 
     @ObservationIgnored
@@ -167,6 +170,9 @@ public final class AppSettings {
 
     @ObservationIgnored
     var onCompactHeaderModeDidChange: ((Bool) -> Void)?
+
+    @ObservationIgnored
+    var onNativeHomeScreenSettingDidChange: ((Bool) -> Void)?
 
     @ObservationIgnored
     var onGameRemindersDidChange: (() -> Void)?
@@ -454,6 +460,28 @@ public final class AppSettings {
         didSet {
             guard showHomeShelf != oldValue else { return }
             defaults.set(showHomeShelf, forKey: Keys.showHomeShelf)
+        }
+    }
+
+    public var useNativeHomeScreen: Bool {
+        didSet {
+            guard useNativeHomeScreen != oldValue else { return }
+            defaults.set(useNativeHomeScreen, forKey: Keys.useNativeHomeScreen)
+            onNativeHomeScreenSettingDidChange?(useNativeHomeScreen)
+        }
+    }
+
+    public var allowStreamingLocationServices: Bool {
+        didSet {
+            guard allowStreamingLocationServices != oldValue else { return }
+            defaults.set(allowStreamingLocationServices, forKey: Keys.allowStreamingLocationServices)
+        }
+    }
+
+    public var capturedSubscriptionFeedItemsByProfile: [String: [SubscriptionFeedItem]] {
+        didSet {
+            guard capturedSubscriptionFeedItemsByProfile != oldValue else { return }
+            saveCapturedSubscriptionFeedItemsByProfile()
         }
     }
 
@@ -1136,6 +1164,8 @@ public final class AppSettings {
         self.isSidebarVisible = defaults.object(forKey: Keys.isSidebarVisible) as? Bool ?? true
         self.compactHeaderMode = defaults.object(forKey: Keys.compactHeaderMode) as? Bool ?? false
         self.showHomeShelf = defaults.object(forKey: Keys.showHomeShelf) as? Bool ?? true
+        self.useNativeHomeScreen = defaults.object(forKey: Keys.useNativeHomeScreen) as? Bool ?? true
+        self.allowStreamingLocationServices = defaults.object(forKey: Keys.allowStreamingLocationServices) as? Bool ?? false
         self.restoreTabsOnLaunch = defaults.object(forKey: Keys.restoreTabsOnLaunch) as? Bool ?? true
         self.autoPauseOnSystemEvents = defaults.object(forKey: Keys.autoPauseOnSystemEvents) as? Bool ?? true
         self.searchAutocompleteEnabled = defaults.object(forKey: Keys.searchAutocompleteEnabled) as? Bool ?? true
@@ -1384,6 +1414,13 @@ public final class AppSettings {
         } else {
             self.liveChatDrawerWidth = Double(LiveChatLayout.defaultWidth)
         }
+
+        if let data = defaults.data(forKey: Keys.capturedSubscriptionFeedItemsByProfile),
+           let decoded = try? JSONDecoder().decode([String: [SubscriptionFeedItem]].self, from: data) {
+            self.capturedSubscriptionFeedItemsByProfile = Self.sanitizedCapturedSubscriptionFeedItemsByProfile(decoded)
+        } else {
+            self.capturedSubscriptionFeedItemsByProfile = [:]
+        }
     }
 
     public var preferredColorScheme: ColorScheme? {
@@ -1535,6 +1572,39 @@ public final class AppSettings {
         watchedChannels = []
         savedMultiviewPresets = []
         channelSurfHistory = []
+        capturedSubscriptionFeedItemsByProfile = [:]
+    }
+
+    public func capturedSubscriptionItems(for profileID: UUID) -> [SubscriptionFeedItem] {
+        let key = Self.normalizedProfileStorageKey(for: profileID)
+        return capturedSubscriptionFeedItemsByProfile[key] ?? []
+    }
+
+    public func updateCapturedSubscriptionItems(_ items: [SubscriptionFeedItem], for profileID: UUID) {
+        let key = Self.normalizedProfileStorageKey(for: profileID)
+        let bounded = Self.boundedCapturedSubscriptionItems(items)
+        var next = capturedSubscriptionFeedItemsByProfile
+        if bounded.isEmpty {
+            next.removeValue(forKey: key)
+        } else {
+            next[key] = bounded
+        }
+        if next != capturedSubscriptionFeedItemsByProfile {
+            capturedSubscriptionFeedItemsByProfile = next
+        }
+    }
+
+    public func clearCapturedSubscriptionItems(for profileID: UUID) {
+        let key = Self.normalizedProfileStorageKey(for: profileID)
+        guard capturedSubscriptionFeedItemsByProfile[key] != nil else { return }
+        var next = capturedSubscriptionFeedItemsByProfile
+        next.removeValue(forKey: key)
+        capturedSubscriptionFeedItemsByProfile = next
+    }
+
+    public func clearAllCapturedSubscriptionItems() {
+        guard !capturedSubscriptionFeedItemsByProfile.isEmpty else { return }
+        capturedSubscriptionFeedItemsByProfile = [:]
     }
 
     private func saveGlobalHotKeyBindings() {
@@ -1639,6 +1709,55 @@ public final class AppSettings {
         } else if let data = GameReminderStoreCodec.encode(gameReminders) {
             defaults.set(data, forKey: Keys.gameReminders)
         }
+    }
+
+    private func saveCapturedSubscriptionFeedItemsByProfile() {
+        if capturedSubscriptionFeedItemsByProfile.isEmpty {
+            if defaults.object(forKey: Keys.capturedSubscriptionFeedItemsByProfile) != nil {
+                defaults.removeObject(forKey: Keys.capturedSubscriptionFeedItemsByProfile)
+            }
+        } else if let data = try? JSONEncoder().encode(capturedSubscriptionFeedItemsByProfile) {
+            defaults.set(data, forKey: Keys.capturedSubscriptionFeedItemsByProfile)
+        }
+    }
+
+    private static func normalizedProfileStorageKey(for profileID: UUID) -> String {
+        let resolvedID = StreamingProfileCatalog.isAllZeroUUID(profileID)
+            ? StreamingProfileCatalog.defaultProfileID
+            : profileID
+        return resolvedID.uuidString
+    }
+
+    private static func boundedCapturedSubscriptionItems(_ items: [SubscriptionFeedItem]) -> [SubscriptionFeedItem] {
+        var result: [SubscriptionFeedItem] = []
+        var seen: Set<String> = []
+        for item in items {
+            guard !item.videoID.isEmpty,
+                  !item.title.isEmpty,
+                  seen.insert(item.videoID).inserted else {
+                continue
+            }
+            result.append(item)
+            if result.count >= 40 {
+                break
+            }
+        }
+        return result
+    }
+
+    private static func sanitizedCapturedSubscriptionFeedItemsByProfile(
+        _ raw: [String: [SubscriptionFeedItem]]
+    ) -> [String: [SubscriptionFeedItem]] {
+        var sanitized: [String: [SubscriptionFeedItem]] = [:]
+        for (rawKey, items) in raw {
+            guard let uuid = UUID(uuidString: rawKey) else { continue }
+            let key = normalizedProfileStorageKey(for: uuid)
+            let bounded = boundedCapturedSubscriptionItems(items)
+            if !bounded.isEmpty {
+                sanitized[key] = bounded
+            }
+        }
+        return sanitized
     }
 
     private static func boundedWatchedInboxIDs(_ raw: [String]) -> [String] {

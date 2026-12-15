@@ -33,7 +33,8 @@ struct WindowAccessor: NSViewRepresentable {
 struct MainWindowView: View {
     @Bindable var controller: AppController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var isOmniboxFocused: Bool
+    @State private var omniboxState = OmniboxEditState()
+    @FocusState private var isOmniboxFieldFocused: Bool
     @State private var isPillHovered = false
     @State private var isFocusPillHovered = false
     @State private var isHeaderHovered = false
@@ -52,11 +53,15 @@ struct MainWindowView: View {
     @State private var headerWidth: CGFloat = 1100
     @State private var inactiveTabsContentWidth: CGFloat = 0
 
+    private var isOmniboxActive: Bool {
+        omniboxState.isEditing || isOmniboxFieldFocused
+    }
+
     private var shouldDimCinemaChrome: Bool {
         controller.focusModeActive
             && !controller.isMultiviewActive
             && !controller.anyTabInFullscreen
-            && !isOmniboxFocused
+            && !isOmniboxActive
             && !controller.isCommandPalettePresented
             && !controller.isFindBarPresented
             && (controller.selectedTab?.mediaStatus.hasVideo ?? false)
@@ -76,36 +81,48 @@ struct MainWindowView: View {
 
     private var isSelectedTabOnHome: Bool {
         guard let tab = controller.selectedTab, !tab.isCompanionTab else { return false }
-        return SidebarDestination.matching(url: tab.url) == .home
+        let effectiveURL = tab.pendingLazyURL ?? tab.url
+        return SidebarDestination.matching(url: effectiveURL) == .home
+    }
+
+    private var shouldShowNativeHomeScreen: Bool {
+        isSelectedTabOnHome
+            && !isSelectedTabPoppedOut
+            && !isMultiviewGridPoppedOut
+            && !controller.isMultiviewActive
+            && !controller.anyTabInFullscreen
+            && !controller.hasLiveFullscreenTab
+            && !controller.settings.hideHomeFeed
+            && ((controller.settings.useNativeHomeScreen && !controller.isTabBypassingNativeHome(controller.selectedTabID))
+                || (controller.settings.showHomeShelf && (controller.selectedTab?.mediaStatus.isHomeFeedEmpty ?? false)))
     }
 
     private var shouldShowCompactHomeShelf: Bool {
         isSelectedTabOnHome
             && !isSelectedTabPoppedOut
+            && !isMultiviewGridPoppedOut
             && !controller.isMultiviewActive
             && !controller.focusModeActive
             && !controller.anyTabInFullscreen
+            && !controller.hasLiveFullscreenTab
             && !controller.settings.hideHomeFeed
+            && !shouldShowNativeHomeScreen
             && controller.settings.showHomeShelf
             && !(controller.selectedTab?.mediaStatus.isHomeFeedEmpty ?? false)
-    }
-
-    private var shouldShowPopulatedHomeDashboard: Bool {
-        isSelectedTabOnHome
-            && !isSelectedTabPoppedOut
-            && !controller.isMultiviewActive
-            && !controller.anyTabInFullscreen
-            && !controller.settings.hideHomeFeed
-            && controller.settings.showHomeShelf
-            && (controller.selectedTab?.mediaStatus.isHomeFeedEmpty ?? false)
     }
 
     private var shouldShowHiddenHomeRecovery: Bool {
         isSelectedTabOnHome
             && !isSelectedTabPoppedOut
+            && !isMultiviewGridPoppedOut
             && !controller.isMultiviewActive
             && !controller.anyTabInFullscreen
+            && !controller.hasLiveFullscreenTab
             && controller.settings.hideHomeFeed
+    }
+
+    private var nativeHomeRefreshTaskID: String {
+        "\(controller.selectedTabID.uuidString)-\(controller.activeProfileID.uuidString)-\(shouldShowNativeHomeScreen)"
     }
 
     var body: some View {
@@ -207,8 +224,11 @@ struct MainWindowView: View {
 
                             if shouldShowHiddenHomeRecovery {
                                 HiddenHomeFeedRecoveryView(controller: controller)
-                            } else if shouldShowPopulatedHomeDashboard {
-                                PopulatedHomeDashboardView(controller: controller)
+                            } else if shouldShowNativeHomeScreen {
+                                NativeHomeScreenView(controller: controller)
+                                    .task(id: nativeHomeRefreshTaskID) {
+                                        await controller.refreshHomeTrendingIfNeeded(force: false)
+                                    }
                             }
 
                             if !controller.isMultiviewActive,
@@ -307,7 +327,7 @@ struct MainWindowView: View {
         }
         .onExitCommand {
             guard controller.isMultiviewSoloActive,
-                  !isOmniboxFocused,
+                  !isOmniboxActive,
                   !controller.isFindBarPresented,
                   !controller.isCommandPalettePresented,
                   !controller.isOnboardingPresented,
@@ -327,14 +347,20 @@ struct MainWindowView: View {
         .onChange(of: controller.omniboxFocusTrigger) { _, _ in
             activateOmniboxForSearch(clearInput: controller.omniboxClearOnFocus)
         }
+        .onChange(of: controller.isCommandPalettePresented) { _, isPresented in
+            if isPresented {
+                omniboxState.commandPaletteOpened()
+                isOmniboxFieldFocused = false
+            }
+        }
         .onChange(of: controller.selectedTab?.url) { _, newURL in
-            if !isOmniboxFocused, let newURL {
+            if !isOmniboxActive, let newURL {
                 controller.omniboxText = newURL.absoluteString
             }
             controller.syncLivePulseStreamSignals()
         }
         .onChange(of: controller.selectedTabID) { _, _ in
-            if !isOmniboxFocused {
+            if !isOmniboxActive {
                 controller.syncOmniboxToSelectedTab()
             }
             controller.syncWindowTitle()
@@ -1191,7 +1217,7 @@ struct MainWindowView: View {
         }()
 
         Group {
-            if isOmniboxFocused {
+            if omniboxState.isEditing {
                 HStack(spacing: AppSpacing.sm) {
                     Image(systemName: "magnifyingglass")
                         .font(AppIconFont.md(weight: .medium))
@@ -1200,20 +1226,38 @@ struct MainWindowView: View {
                     TextField("Search YouTube or paste URL…", text: $controller.omniboxText)
                         .textFieldStyle(.plain)
                         .font(AppFont.body)
-                        .focused($isOmniboxFocused)
+                        .focused($isOmniboxFieldFocused)
+                        .onAppear {
+                            DispatchQueue.main.async {
+                                if omniboxState.isEditing {
+                                    isOmniboxFieldFocused = true
+                                }
+                            }
+                        }
+                        .onChange(of: isOmniboxFieldFocused) { _, newValue in
+                            handleOmniboxFieldFocusChange(newValue)
+                        }
                         .onSubmit {
+                            omniboxState.submit()
+                            isOmniboxFieldFocused = false
                             controller.submitOmnibox()
-                            isOmniboxFocused = false
                         }
                         .onExitCommand {
-                            isOmniboxFocused = false
+                            omniboxState.cancel()
+                            isOmniboxFieldFocused = false
                             controller.syncOmniboxToSelectedTab()
                             controller.focusActiveWebView()
                         }
 
                     if !controller.omniboxText.isEmpty {
                         Button {
+                            omniboxState.clearButtonTapped()
                             controller.omniboxText = ""
+                            DispatchQueue.main.async {
+                                if omniboxState.isEditing {
+                                    isOmniboxFieldFocused = true
+                                }
+                            }
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(AppIconFont.md)
@@ -1223,14 +1267,6 @@ struct MainWindowView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, AppSpacing.lg)
-                .frame(height: 32)
-                .frame(minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth)
-                .appleGlass(in: Capsule(style: .continuous), tint: AppleTheme.accentText.opacity(0.08), interactive: true)
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(AppleTheme.accentText.opacity(0.65), lineWidth: 1.2)
-                )
             } else {
                 HStack(spacing: AppSpacing.xs) {
                     Button {
@@ -1310,15 +1346,26 @@ struct MainWindowView: View {
                     .onHover { isCommandPalettePillHovered = $0 }
                     .help("Command Palette & Search (⌘K)")
                 }
-                .padding(.leading, selectedSlot != nil ? AppSpacing.sm : AppSpacing.lg)
-                .padding(.trailing, AppSpacing.sm)
-                .frame(height: 32)
-                .frame(minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth)
-                .appleGlass(in: Capsule(style: .continuous), interactive: true)
-                .contentShape(Capsule(style: .continuous))
-                .onHover { isPillHovered = $0 }
             }
         }
+        .padding(.leading, (omniboxState.isEditing || selectedSlot == nil) ? AppSpacing.lg : AppSpacing.sm)
+        .padding(.trailing, omniboxState.isEditing ? AppSpacing.lg : AppSpacing.sm)
+        .frame(height: 32)
+        .frame(minWidth: minWidth, idealWidth: idealWidth, maxWidth: maxWidth)
+        .appleGlass(
+            in: Capsule(style: .continuous),
+            tint: omniboxState.isEditing ? AppleTheme.accentText.opacity(0.08) : nil,
+            interactive: true
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(
+                    omniboxState.isEditing ? AppleTheme.accentText.opacity(0.65) : Color.clear,
+                    lineWidth: omniboxState.isEditing ? 1.2 : 0
+                )
+        )
+        .contentShape(Capsule(style: .continuous))
+        .onHover { isPillHovered = $0 }
     }
 
     @ViewBuilder
@@ -1855,18 +1902,51 @@ struct MainWindowView: View {
     }
 
     private func activateOmniboxForSearch(clearInput: Bool) {
+        let wasAlreadyEditing = omniboxState.isEditing
+        omniboxState.beginEditing(clearInput: clearInput)
         if clearInput {
             controller.omniboxText = ""
         } else {
             controller.syncOmniboxToSelectedTab()
         }
-        isOmniboxFocused = true
-        if !clearInput {
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(30))
-                if isOmniboxFocused {
+        if wasAlreadyEditing {
+            DispatchQueue.main.async {
+                guard omniboxState.isEditing else { return }
+                isOmniboxFieldFocused = true
+                let shouldSelectAll = omniboxState.fieldDidGainFocus()
+                if shouldSelectAll,
+                   isOmniboxFieldFocused,
+                   controller.mainWindow?.firstResponder is NSTextView {
                     NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
                 }
+            }
+        }
+    }
+
+    private func handleOmniboxFieldFocusChange(_ isFocused: Bool) {
+        if isFocused {
+            let shouldSelectAll = omniboxState.fieldDidGainFocus()
+            if shouldSelectAll {
+                DispatchQueue.main.async {
+                    if isOmniboxFieldFocused,
+                       omniboxState.isEditing,
+                       controller.mainWindow?.firstResponder is NSTextView {
+                        NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+                    }
+                }
+            }
+        } else {
+            switch omniboxState.fieldDidLoseFocus() {
+            case .ignore:
+                break
+            case .refocusField:
+                DispatchQueue.main.async {
+                    if omniboxState.isEditing {
+                        isOmniboxFieldFocused = true
+                    }
+                }
+            case .collapseAndSync:
+                controller.syncOmniboxToSelectedTab()
             }
         }
     }

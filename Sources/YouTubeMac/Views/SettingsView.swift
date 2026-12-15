@@ -284,6 +284,39 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Live TV Location Services (YouTube TV & Sports)") {
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    Toggle("Allow macOS Location Services for Live TV", isOn: $settings.allowStreamingLocationServices)
+                    Text("Lets YouTube TV and allowlisted sports apps verify your real local market using macOS Location Services. Zero fake GPS or location tracking.")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
+
+                HStack(spacing: AppSpacing.md) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                        Text("macOS Location Permission")
+                            .font(AppFont.body)
+                        Text("Used only on allowlisted HTTPS live TV origins when enabled above.")
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppleTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    locationStatusBadge(for: coordinator.locationAuthorizationStatus)
+
+                    if coordinator.locationAuthorizationStatus == .notDetermined {
+                        Button("Enable in macOS") {
+                            coordinator.requestStreamingLocationPermission()
+                        }
+                    } else {
+                        Button("Open Privacy Settings") {
+                            coordinator.openLocationPrivacySystemSettings()
+                        }
+                    }
+                }
+            }
+
             Section("Mini-Player & Window") {
                 Toggle("Auto pop-out Mini-Player or Multiview Grid when leaving or covered by another app", isOn: $settings.autoMiniPlayerOnLeave)
                 Toggle("Keep Mini-Player visible across all Spaces", isOn: $settings.miniPlayerAllSpaces)
@@ -302,6 +335,12 @@ struct SettingsView: View {
             }
 
             Section("Home, Tabs & Menu Bar") {
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    Toggle("Show Native Home Screen (Apps & Subscription Trends)", isOn: $settings.useNativeHomeScreen)
+                    Text("Shows a Liquid Glass hub with your streaming apps and trending subscription videos when on Home.")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppleTheme.textSecondary)
+                }
                 Toggle("Show Home Shelf (Continue Watching, Subscriptions & Suggested)", isOn: $settings.showHomeShelf)
                 Toggle("Show live YouTube search suggestions in Command Palette (⌘K)", isOn: $settings.searchAutocompleteEnabled)
                 Toggle("Open non-YouTube links in default browser", isOn: $settings.openExternalLinksInBrowser)
@@ -1179,6 +1218,30 @@ struct SettingsView: View {
             showTransientStatus(error.localizedDescription)
             controller?.showHUD(icon: "exclamationmark.triangle", message: error.localizedDescription)
         }
+    }
+
+    @ViewBuilder
+    private func locationStatusBadge(for status: StreamingLocationAuthStatus) -> some View {
+        let tintColor: Color = switch status {
+        case .authorized:
+            AppleTheme.positive
+        case .denied, .restricted:
+            AppleTheme.warning
+        case .notDetermined:
+            AppleTheme.textSecondary
+        }
+
+        HStack(spacing: AppSpacing.xs) {
+            Circle()
+                .fill(tintColor)
+                .frame(width: 6, height: 6)
+            Text(status.displayLabel)
+                .font(AppFont.caption(weight: .semibold))
+                .foregroundStyle(tintColor)
+        }
+        .padding(.horizontal, AppSpacing.md)
+        .padding(.vertical, AppSpacing.xs)
+        .background(tintColor.opacity(0.14), in: Capsule(style: .continuous))
     }
 
     private func showTransientStatus(_ message: String) {

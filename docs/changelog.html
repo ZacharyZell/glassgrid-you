@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Release Log — GlassGrid You for macOS</title>
-  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.9.0, v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
+  <meta name="description" content="Complete GlassGrid You release history and exact version-to-version differences across v1.10.0, v1.9.0, v1.8.0, v1.7.0, v1.6.0, v1.5.1, v1.5.0, v1.4.1, v1.4.0, v1.3.1, v1.3.0, v1.2.0, v1.1.1, v1.1.0, and v1.0.0.">
   <meta name="theme-color" content="#0A0A0B">
   <link rel="canonical" href="https://glassgridyou.com/changelog.html">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -76,12 +76,16 @@
         <span class="section-label">Release Log &amp; Version Diffs</span>
         <h1>What changed in every update.</h1>
         <p class="changelog-sub">
-          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.9.0</strong>, Build 15).
+          A transparent record of every capability added, improved, and fixed in GlassGrid You. Signed &amp; notarized releases roll out silently over <a href="appcast.xml">Sparkle 2 EdDSA</a> (current release: <strong>v1.10.0</strong>, Build 16).
         </p>
 
         <nav class="release-jump-strip" aria-label="Jump to version">
-          <a class="release-jump-pill" href="#v1-9-0">
+          <a class="release-jump-pill" href="#v1-10-0">
             <span class="jump-dot jump-dot--signed" aria-hidden="true"></span>
+            <span>v1.10.0</span>
+          </a>
+          <a class="release-jump-pill" href="#v1-9-0">
+            <span class="jump-dot jump-dot--archive" aria-hidden="true"></span>
             <span>v1.9.0</span>
           </a>
           <a class="release-jump-pill" href="#v1-8-0">
@@ -170,11 +174,69 @@
       -->
 
       <div class="changelog-timeline">
-        <article class="release-card release-card--latest" id="v1-9-0">
+        <article class="release-card release-card--latest" id="v1-10-0">
+          <div class="release-header">
+            <div class="release-title-row">
+              <h2 class="release-version">v1.10.0</h2>
+              <span class="release-status release-status--signed">Latest Signed .dmg &middot; Build 16</span>
+            </div>
+            <div class="release-meta-row">
+              <time datetime="2026-12-15">Dec 15, 2026</time>
+              <span>11.7 MB Signed .dmg (Notarized Build 16)</span>
+              <a class="release-diff-link" href="https://github.com/ZacharyZell/glassgrid-you/compare/v1.9.0...v1.10.0" target="_blank" rel="noopener noreferrer">Compare v1.9.0 &rarr; v1.10.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="release-delta-summary">
+            <p><strong>Compared to v1.9.0 (Build 15):</strong> Ships as a signed &amp; Apple-notarized release (<code>12,266,657</code> bytes, SHA-256 <code>3f73996963789bee6eb690e3183f3f623ef665fdbb09164c6143d09ee181a1b0</code>) featuring the full-canvas <strong>Native Liquid Glass Home Screen</strong> (<code>Use Native Home Screen</code>, default ON), <strong>Apple TV+ (<code>tv.apple.com</code>) &amp; WebKit <code>ManagedMediaSource</code></strong> FairPlay playback fix + service-agnostic AirPlay hint, instant mouse-click <strong>Omnibox Focus (<code>&#8984;L</code>)</strong>, and opt-in real <strong>macOS Location Services for Live TV</strong> (<code>Allow macOS Location Services for Live TV</code>, OFF by default)&mdash;expanding automated coverage to <strong>214 Swift tests + 14 Stream Deck tests</strong>.</p>
+            <div class="delta-pills">
+              <span class="delta-pill">+Native Home Screen</span>
+              <span class="delta-pill">+Opt-In Live TV Location</span>
+              <span class="delta-pill">Apple TV+ ManagedMediaSource Fix</span>
+              <span class="delta-pill">Instant &#8984;L Click Focus</span>
+              <span class="delta-pill">202 &rarr; 214 Swift Tests</span>
+            </div>
+          </div>
+
+          <div class="diff-groups">
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--added">Added</span>
+              <ul class="diff-list">
+                <li><strong>Native Liquid Glass Home Screen (<code>Use Native Home Screen</code>, default ON):</strong> Full-canvas Liquid Glass Home hub (<code>NativeHomeScreenView</code>) replacing default YouTube Home &amp; new tabs (<kbd>&#8984;T</kbd>) with <strong>Your Streaming Apps</strong> (1-click launch, hover Multiview <code>+</code>, signed-in status dot), <strong>Trending From Your Subscriptions</strong> (velocity-ranked uploads combining Atom RSS <code>&lt;media:statistics views&gt;</code> + per-profile <code>/feed/subscriptions</code> capture with optional DeArrow titles/thumbnails and <em>Hide Watched</em> / <em>Hide Shorts</em>), <strong>Continue Watching</strong> &amp; Bookmarks, plus a 1-click <strong>Browse YouTube Web</strong> escape hatch and a <code>HomeShelfBarView</code> <strong>Native Home</strong> pill (or Sidebar <strong>Home</strong>) to snap back.</li>
+                <li><strong>Opt-In Real macOS Location Services for Live TV (<code>Allow macOS Location Services for Live TV</code>, OFF by default):</strong> Uses genuine macOS Location Services (<code>CoreLocation</code> + macOS 27 <code>WKUIDelegate</code> geolocation permission, <code>NSLocationUsageDescription</code> / <code>NSLocationWhenInUseUsageDescription</code>, and strict HTTPS main-frame allowlist via <code>StreamingGeolocationPolicy</code> for <code>tv.youtube.com</code> and trusted sports broadcasters, with <strong>zero GPS spoofing</strong>) so YouTube TV verifies local games cleanly.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--fixed">Fixed</span>
+              <ul class="diff-list">
+                <li><strong>Apple TV+ &amp; WebKit <code>ManagedMediaSource</code> Playback + Service-Agnostic AirPlay Hint:</strong> Preserves page-managed <code>video.disableRemotePlayback</code> and <code>x-webkit-airplay=&quot;deny&quot;</code> flags across injected main-frame listeners, cross-origin player subframes, and <code>showAirPlayPickerScript</code> so Apple TV+ (<code>tv.apple.com</code>) 4K Dolby Vision FairPlay episodes play smoothly instead of stalling before <code>sourceopen</code> on a black screen; replaced hardcoded &ldquo;YouTube MSE&rdquo; AirPlay wording with &ldquo;Adaptive MSE / DRM streams cast best via AirPlay Display below.&rdquo;</li>
+                <li><strong>Omnibox Mouse-Click Focus (<kbd>&#8984;L</kbd>):</strong> Decoupled <code>OmniboxEditState</code> from AppKit <code>@FocusState</code> inside one stable outer Liquid Glass capsule so clicking anywhere in the header search pill immediately mounts and focuses the text field for typing—eliminating clear-button blur drops and stray <code>WKWebView</code> select-all triggers.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--changed">Changed</span>
+              <ul class="diff-list">
+                <li><strong>Companion Plugins, CLI/MCP &amp; Homebrew Formula (<code>v1.10.0</code>, Build 16):</strong> Bumped <code>MCPProtocol.serverVersion</code> &amp; <code>GlassGridSyncBundle.currentAppVersion</code> to <code>1.10.0</code>, bumped Elgato Stream Deck Plugin to <code>v1.10.0.0</code> (<code>376,699</code> bytes, SHA-256 <code>b046c73592eb26802ad05f60369e31014b56edbebbcb4586109fe8b04bbf57d0</code>), Raycast Script Commands Pack to <code>v1.10.0</code> (<code>12,572</code> bytes, SHA-256 <code>c3d5daff2f00d9135441a62cbe48f6977b96b62260768dd99d32e685b50b41c8</code>), Raycast TypeScript Extension changelog to <code>v1.10.0</code>, and <code>extras/homebrew/glassgrid-you.rb</code> to <code>v1.10.0</code> / Build <code>16</code>.</li>
+                <li><strong>Expanded Automated Coverage (<code>202 &rarr; 214</code> Swift Tests + <code>14</code> Stream Deck Tests):</strong> Added <code>V110FeaturesTests</code> (<code>10</code> Swift Testing tests covering <code>OmniboxEditState</code>, <code>StreamingGeolocationPolicy</code>, <code>ChannelInboxClient</code> + <code>SubscriptionTrendingRanker</code>, <code>GlassGridSyncBundle</code> <code>useNativeHomeScreen</code> sync &amp; geolocation exclusion, and offline <code>WKWebView</code> geolocation shim behavior) alongside <code>CleanBoxDOMFixtureTests</code> <code>ManagedMediaSource</code> regressions—totaling <strong>214 Swift tests</strong> (<code>113</code> XCTest + <code>101</code> Swift Testing across <code>17</code> suites) + <strong>14 Stream Deck plugin tests</strong>.</li>
+              </ul>
+            </section>
+
+            <section class="diff-group">
+              <span class="diff-tag diff-tag--security">Security &amp; Privacy</span>
+              <ul class="diff-list">
+                <li><strong>Zero GPS Spoofing, Strict Allowlist &amp; Per-Profile Isolation:</strong> Live TV Location Services ships strictly OFF by default, blocks auth/SSO subdomains, non-HTTPS schemes, subframes, and IP literals, and is excluded from <code>.glassgrid</code> sync bundles (with zero location history written to disk); <code>/feed/subscriptions</code> metadata captures are sanitized and isolated per <code>StreamingProfile</code> UUID, cleared on profile or site-data resets, and excluded from sync bundles; and all <code>ManagedMediaSource</code> &amp; FairPlay invariants remain untouched.</li>
+              </ul>
+            </section>
+          </div>
+        </article>
+
+        <article class="release-card" id="v1-9-0">
           <div class="release-header">
             <div class="release-title-row">
               <h2 class="release-version">v1.9.0</h2>
-              <span class="release-status release-status--signed">Latest Signed .dmg · Build 15</span>
+              <span class="release-status release-status--archive">Signed .dmg · Build 15</span>
             </div>
             <div class="release-meta-row">
               <time datetime="2026-12-05">Dec 5, 2026</time>

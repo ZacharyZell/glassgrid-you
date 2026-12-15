@@ -2118,6 +2118,62 @@ final class YouTubeMacCoreTests: XCTestCase {
         }
     }
 
+    func testEnhancementScriptPreservesDisableRemotePlaybackAndManagedMediaSource() {
+        let scripts: [(name: String, source: String)] = [
+            ("bootstrap", EnhancementScript.bootstrapScript(config: DistractionFreeConfig())),
+            ("subframe", EnhancementScript.subframeMediaBridgeScript()),
+            ("showAirPlayPicker", EnhancementScript.showAirPlayPickerScript),
+            ("applyConfig", EnhancementScript.applyConfigScript(DistractionFreeConfig(), triggerResize: true)),
+            ("notifyViewportResize", EnhancementScript.notifyViewportResizeScript),
+            ("syncPlayerSize", EnhancementScript.syncPlayerSizeScript),
+            ("togglePlayPause", EnhancementScript.togglePlayPauseScript),
+            ("play", EnhancementScript.playScript),
+            ("pause", EnhancementScript.pauseScript),
+            ("toggleMute", EnhancementScript.toggleMuteScript),
+            ("togglePictureInPicture", EnhancementScript.togglePictureInPictureScript),
+            ("captureVideoFrame", EnhancementScript.captureVideoFrameScript),
+            ("stepVideoFrame", EnhancementScript.stepVideoFrameScript(forward: true)),
+            ("setAudioLevel", EnhancementScript.setAudioLevelScript(muted: false, volumePercent: 80))
+        ]
+
+        let forbiddenMutations = [
+            "disableRemotePlayback = false",
+            "disableRemotePlayback=false",
+            "removeAttribute('disableremoteplayback')",
+            "removeAttribute(\"disableremoteplayback\")",
+            ":has(",
+            "MutationObserver",
+            "AudioContext",
+            "ytInitialPlayerResponse"
+        ]
+
+        for entry in scripts {
+            for token in forbiddenMutations {
+                XCTAssertFalse(
+                    entry.source.contains(token),
+                    "\(entry.name) must not contain '\(token)'"
+                )
+            }
+        }
+
+        let guardCheckedScripts = [
+            ("bootstrap", scripts[0].source),
+            ("subframe", scripts[1].source),
+            ("showAirPlayPicker", scripts[2].source)
+        ]
+        for entry in guardCheckedScripts {
+            XCTAssertTrue(entry.1.contains("isRemotePlaybackExplicitlyDisabled"), "\(entry.0) missing explicit-disable guard")
+            XCTAssertTrue(entry.1.contains("isManagedMediaSourceVideo"), "\(entry.0) missing ManagedMediaSource guard")
+            XCTAssertTrue(entry.1.contains("x-webkit-wirelessvideoplaybackdisabled"), "\(entry.0) missing WebKit wireless disable check")
+            XCTAssertTrue(entry.1.contains("'deny'"), "\(entry.0) missing x-webkit-airplay deny check")
+        }
+
+        let pickerScript = scripts[2].source
+        XCTAssertTrue(pickerScript.contains("hasAirPlayAlternateSource"))
+        XCTAssertTrue(pickerScript.contains("'https:'"))
+        XCTAssertTrue(pickerScript.contains("'http:'"))
+    }
+
     func testCommandPaletteEngineV120EnabledServicesAndMultiviewAddScreen() {
         let enabled = [
             StreamingServiceCatalog.service(id: "youtube")!,

@@ -60,6 +60,9 @@ public final class AppController {
     public var lastSmartAudioReason: String? = nil
     public var channelInboxEntries: [ChannelInboxEntry] = []
     public var isLoadingChannelInbox: Bool = false
+    public var isRefreshingHomeTrending: Bool = false
+    public var lastHomeTrendingRefreshedAt: Date?
+    private var nativeHomeBypassedTabIDs: Set<UUID> = []
     public var currentTranscript: YouTubeTranscript? = nil
     public var isFetchingTranscript: Bool = false
     public var isTranscriptPopoverPresented: Bool = false
@@ -178,6 +181,12 @@ public final class AppController {
     private let fallbackSuggestClient = YouTubeSuggestClient()
 
     @ObservationIgnored
+    private lazy var fallbackGeolocationBridge = StreamingGeolocationBridge()
+
+    @ObservationIgnored
+    private var homeTrendingTask: Task<Void, Never>?
+
+    @ObservationIgnored
     private let rydClient = ReturnYouTubeDislikeClient()
 
     @ObservationIgnored
@@ -255,6 +264,22 @@ public final class AppController {
 
     private var suggestClient: YouTubeSuggestClient {
         coordinator?.suggestClient ?? fallbackSuggestClient
+    }
+
+    private var geolocationBridge: StreamingGeolocationBridge {
+        coordinator?.geolocationBridge ?? fallbackGeolocationBridge
+    }
+
+    public var locationAuthorizationStatus: StreamingLocationAuthStatus {
+        geolocationBridge.authorizationStatus
+    }
+
+    public func requestStreamingLocationPermission() {
+        geolocationBridge.requestAuthorizationIfNeeded()
+    }
+
+    public func openLocationPrivacySystemSettings() {
+        geolocationBridge.openSystemLocationSettings()
     }
 
     private var initialThemeCookieSyncTask: Task<Void, Never>? {
@@ -374,14 +399,24 @@ public final class AppController {
                     initialSelectedURL = initialSelectedTab.url
                 } else {
                     let fallbackURL = resolvedSettings.startupDestination.url
-                    let fallbackTab = makeTab(url: fallbackURL, deferInitialLoad: pendingSync != nil)
+                    let shouldLazyHome = resolvedSettings.useNativeHomeScreen && Self.isYouTubeHomeURL(fallbackURL)
+                    let fallbackTab = makeTab(
+                        url: fallbackURL,
+                        deferInitialLoad: !shouldLazyHome && pendingSync != nil,
+                        lazyLoad: shouldLazyHome
+                    )
                     self.tabs = [fallbackTab]
                     initialSelectedTab = fallbackTab
                     initialSelectedURL = fallbackURL
                 }
             } else {
                 let fallbackURL = resolvedSettings.startupDestination.url
-                let fallbackTab = makeTab(url: fallbackURL, deferInitialLoad: pendingSync != nil)
+                let shouldLazyHome = resolvedSettings.useNativeHomeScreen && Self.isYouTubeHomeURL(fallbackURL)
+                let fallbackTab = makeTab(
+                    url: fallbackURL,
+                    deferInitialLoad: !shouldLazyHome && pendingSync != nil,
+                    lazyLoad: shouldLazyHome
+                )
                 self.tabs = [fallbackTab]
                 initialSelectedTab = fallbackTab
                 initialSelectedURL = fallbackURL
@@ -449,7 +484,7 @@ public final class AppController {
             } else {
                 launchBlock()
             }
-        } else if let pendingSync {
+        } else if let pendingSync, initialSelectedTab.pendingLazyURL == nil {
             Task { @MainActor [weak initialSelectedTab] in
                 await pendingSync.value
                 initialSelectedTab?.load(initialSelectedURL)
@@ -676,10 +711,15 @@ public final class AppController {
         }
 
         let pendingSync = initialThemeCookieSyncTask
+        let shouldLazyLoadNativeHome = select
+            && !isMultiviewActive
+            && settings.useNativeHomeScreen
+            && Self.isYouTubeHomeURL(targetURL)
         let tab = makeTab(
             url: targetURL,
             routingMode: routingMode,
-            deferInitialLoad: pendingSync != nil
+            deferInitialLoad: !shouldLazyLoadNativeHome && pendingSync != nil,
+            lazyLoad: shouldLazyLoadNativeHome
         )
         tab.setBackForwardGesturesEnabled(!isMultiviewActive)
         tabs.append(tab)
@@ -712,7 +752,7 @@ public final class AppController {
             syncOmniboxToSelectedTab()
         }
 
-        if let pendingSync {
+        if !shouldLazyLoadNativeHome, let pendingSync {
             Task { @MainActor [weak tab] in
                 await pendingSync.value
                 tab?.load(targetURL)
@@ -751,6 +791,9 @@ public final class AppController {
         multiviewVolumeDispatchTasks[id]?.cancel()
         multiviewVolumeDispatchTasks.removeValue(forKey: id)
 
+        if tabs.count > 1 {
+            nativeHomeBypassedTabIDs.remove(id)
+        }
         if tabs.count <= 1 {
             // In multi-window mode, closing the sole tab of a secondary window closes that window cleanly.
             if coordinator?.hasMultipleWindows == true {
@@ -1093,6 +1136,14 @@ public final class AppController {
     // MARK: - Navigation & Pins
 
     public func navigateSelectedTab(to destination: SidebarDestination) {
+        if destination == .home && settings.useNativeHomeScreen {
+            showNativeHomeForSelectedTab()
+            if let tab = selectedTab,
+               !isTabPoppedOut(tab.id),
+               Self.isYouTubeHomeURL(tab.pendingLazyURL ?? tab.url) {
+                return
+            }
+        }
         navigateSelectedTab(to: destination.url)
     }
 
@@ -2920,8 +2971,8 @@ public final class AppController {
         case .ok:
             airPlayVideoHint = nil
         case .mseUnsupported:
-            airPlayVideoHint = "YouTube MSE streams cast best via AirPlay Display below."
-            showHUD(icon: "airplayvideo", message: "YouTube MSE casts best via AirPlay Display")
+            airPlayVideoHint = "Adaptive MSE / DRM streams cast best via AirPlay Display below."
+            showHUD(icon: "airplayvideo", message: "Cast adaptive streams via AirPlay Display")
         case .unavailable:
             airPlayVideoHint = "Direct video AirPlay unavailable on this stream — use AirPlay Display below."
             showHUD(icon: "airplayvideo", message: "Use AirPlay Display below to cast to TV")
@@ -4256,6 +4307,7 @@ public final class AppController {
         }
 
         cancelAllBackgroundTasks()
+        nativeHomeBypassedTabIDs.removeAll()
         pendingWatchPartySeeks.removeAll()
         for tab in tabs {
             tab.teardown()
@@ -4731,6 +4783,9 @@ public final class AppController {
         transcriptFetchTask = nil
         channelInboxTask?.cancel()
         channelInboxTask = nil
+        homeTrendingTask?.cancel()
+        homeTrendingTask = nil
+        isRefreshingHomeTrending = false
         sleepTimerTask?.cancel()
         sleepTimerTask = nil
         findDebounceTask?.cancel()
@@ -6094,6 +6149,7 @@ public final class AppController {
     }
 
     func reloadAllTabsToStartupDestination() {
+        nativeHomeBypassedTabIDs.removeAll()
         if isMiniPlayer {
             dockMiniPlayer(selectTab: true, focusMain: false)
         }
@@ -6606,6 +6662,7 @@ public final class AppController {
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
         let records = await store.dataRecords(ofTypes: allTypes)
         await store.removeData(ofTypes: allTypes, for: records)
+        settings.clearAllCapturedSubscriptionItems()
 
         for tab in tabs {
             tab.load(settings.startupDestination.url)
@@ -7273,6 +7330,157 @@ public final class AppController {
         await task.value
     }
 
+    // MARK: - Native Home Screen & Subscription Trending
+
+    public func isTabBypassingNativeHome(_ tabID: UUID?) -> Bool {
+        guard let tabID else { return false }
+        return nativeHomeBypassedTabIDs.contains(tabID)
+    }
+
+    public func bypassNativeHomeForSelectedTab() {
+        guard let tab = selectedTab else { return }
+        nativeHomeBypassedTabIDs.insert(tab.id)
+        if tab.pendingLazyURL != nil {
+            ensureTabLoaded(tab)
+        } else if tab.url.absoluteString == "about:blank" {
+            tab.load(SidebarDestination.home.url)
+        }
+    }
+
+    public func showNativeHomeForSelectedTab() {
+        guard let tabID = selectedTab?.id else { return }
+        nativeHomeBypassedTabIDs.remove(tabID)
+    }
+
+    func handleNativeHomeScreenSettingChanged(enabled: Bool) {
+        guard !enabled, let tab = selectedTab else { return }
+        if tab.pendingLazyURL != nil {
+            ensureTabLoaded(tab)
+        } else if tab.url.absoluteString == "about:blank" {
+            tab.load(SidebarDestination.home.url)
+        }
+    }
+
+    public var trendingSubscriptionItems: [SubscriptionFeedItem] {
+        SubscriptionTrendingRanker.rank(
+            captured: settings.capturedSubscriptionItems(for: activeProfileID),
+            rssEntries: channelInboxEntries,
+            watchedVideoIDs: settings.watchedInboxVideoIDSet,
+            hideWatched: settings.channelInboxHideWatched,
+            hideShorts: settings.hideShorts,
+            contentFilter: settings.contentFilterConfig,
+            limit: 24
+        )
+    }
+
+    public func refreshHomeTrendingIfNeeded(force: Bool = false) async {
+        guard !isWindowTornDown else { return }
+        if !force,
+           let last = lastHomeTrendingRefreshedAt,
+           Date().timeIntervalSince(last) < 600,
+           !channelInboxEntries.isEmpty {
+            return
+        }
+        if isRefreshingHomeTrending {
+            if !force {
+                await homeTrendingTask?.value
+                return
+            }
+            homeTrendingTask?.cancel()
+        }
+
+        let channelIDs = ChannelInboxFilterHelper.channelIDs(
+            for: .all,
+            folders: settings.pinnedFolders,
+            pins: settings.pinnedItems,
+            watchedChannels: settings.watchedChannels
+        )
+        guard !channelIDs.isEmpty else {
+            if channelInboxEntries.isEmpty == false {
+                channelInboxEntries = []
+            }
+            lastHomeTrendingRefreshedAt = Date()
+            isRefreshingHomeTrending = false
+            return
+        }
+
+        isRefreshingHomeTrending = true
+        let client = channelInboxClient
+        let filterConfig = settings.contentFilterConfig
+        let task = Task<Void, Never> { @MainActor [weak self] in
+            let entries = await client.fetchMergedInbox(channelIDs: channelIDs)
+            guard !Task.isCancelled, let self, !self.isWindowTornDown else { return }
+            self.channelInboxEntries = entries.filter {
+                !filterConfig.matches(title: $0.title, channel: $0.channelName)
+            }
+            self.lastHomeTrendingRefreshedAt = Date()
+            self.isRefreshingHomeTrending = false
+            self.homeTrendingTask = nil
+        }
+        homeTrendingTask = task
+        await task.value
+    }
+
+    private func handleCapturedSubscriptionFeed(_ rawItems: [[String: Any]], forProfileID profileID: UUID) {
+        var sanitizedItems: [SubscriptionFeedItem] = []
+        var seenVideoIDs: Set<String> = []
+        sanitizedItems.reserveCapacity(min(rawItems.count, 30))
+
+        for dict in rawItems {
+            let rawVideoID = (dict["videoId"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard ReturnYouTubeDislikeClient.isValidVideoID(rawVideoID),
+                  seenVideoIDs.insert(rawVideoID).inserted else {
+                continue
+            }
+
+            let title = AgentSecurity.sanitizeWebText(dict["title"] as? String ?? "", maxLength: 180).text
+            guard !title.isEmpty else { continue }
+
+            let channelName = AgentSecurity.sanitizeWebText(dict["channelName"] as? String ?? "", maxLength: 180).text
+            let rawChannelURL = AgentSecurity.sanitizeWebText(dict["channelUrl"] as? String ?? "", maxLength: 180).text
+            let validatedChannelURL: String
+            if let parsed = URL(string: rawChannelURL),
+               parsed.scheme?.lowercased() == "https",
+               let parsedHost = parsed.host,
+               YouTubeURLRouter.isYouTubeHost(parsedHost) {
+                validatedChannelURL = parsed.absoluteString
+            } else {
+                validatedChannelURL = ""
+            }
+            let extractedChannelID = ChannelInboxClient.extractChannelID(from: validatedChannelURL) ?? ""
+            let viewsText = AgentSecurity.sanitizeWebText(dict["viewsText"] as? String ?? "", maxLength: 180).text
+            let publishedText = AgentSecurity.sanitizeWebText(dict["publishedText"] as? String ?? "", maxLength: 180).text
+            let parsedViews = SubscriptionTrendingRanker.parseApproximateViewCount(viewsText)
+            let isShort = dict["isShort"] as? Bool ?? false
+
+            sanitizedItems.append(
+                SubscriptionFeedItem(
+                    videoID: rawVideoID,
+                    title: title,
+                    channelName: channelName,
+                    channelID: extractedChannelID,
+                    channelURLString: validatedChannelURL,
+                    publishedAt: nil,
+                    viewCount: parsedViews,
+                    viewsText: viewsText,
+                    publishedText: publishedText,
+                    isShort: isShort,
+                    source: .youtubeSubscriptionsCapture
+                )
+            )
+            if sanitizedItems.count >= 30 {
+                break
+            }
+        }
+
+        guard !sanitizedItems.isEmpty else { return }
+        settings.updateCapturedSubscriptionItems(sanitizedItems, for: profileID)
+    }
+
+    private static func isYouTubeHomeURL(_ url: URL) -> Bool {
+        SidebarDestination.matching(url: url) == .home
+    }
+
     // MARK: - Helpers
 
     private func shouldAutoPopOut(tab: BrowserTab) -> Bool {
@@ -7364,6 +7572,25 @@ public final class AppController {
         tab.configProvider = { [weak self] in
             guard let self else { return DistractionFreeConfig() }
             return self.configForTab(id: tabID)
+        }
+        tab.geolocationEnabledProvider = { [weak self] in
+            self?.settings.allowStreamingLocationServices ?? false
+        }
+        tab.onRequestLocationPermissionIfNeeded = { [weak self] in
+            self?.requestStreamingLocationPermission()
+        }
+        tab.onGeolocationRequest = { [weak self] enableHighAccuracy in
+            guard let self else {
+                return .failure(.positionUnavailable("Window controller unavailable."))
+            }
+            guard self.settings.allowStreamingLocationServices else {
+                return .failure(.permissionDenied("Location Services for Live TV is disabled in GlassGrid You Settings."))
+            }
+            let result = await self.geolocationBridge.requestRealOSLocation(enableHighAccuracy: enableHighAccuracy)
+            return result.map { StreamingGeolocationFix(location: $0) }
+        }
+        tab.onSubscriptionFeedCaptured = { [weak self] profileID, rawItems in
+            self?.handleCapturedSubscriptionFeed(rawItems, forProfileID: profileID)
         }
         tab.onStartedPlaying = { [weak self] startedTabID in
             self?.handleTabStartedPlaying(startedTabID)

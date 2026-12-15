@@ -67,8 +67,9 @@ struct SidebarView: View {
     ]
 
     private var activeDestination: SidebarDestination? {
-        guard let url = controller.selectedTab?.url else { return nil }
-        return SidebarDestination.matching(url: url)
+        guard let tab = controller.selectedTab else { return nil }
+        let effectiveURL = tab.pendingLazyURL ?? tab.url
+        return SidebarDestination.matching(url: effectiveURL)
     }
 
     var body: some View {
@@ -691,7 +692,14 @@ struct SidebarView: View {
         let isHovered = hoveredDestination == destination
 
         Button {
-            controller.navigateSelectedTab(to: destination)
+            if destination == .home,
+               activeDestination == .home,
+               controller.settings.useNativeHomeScreen,
+               controller.isTabBypassingNativeHome(controller.selectedTabID) {
+                controller.showNativeHomeForSelectedTab()
+            } else {
+                controller.navigateSelectedTab(to: destination)
+            }
         } label: {
             HStack(spacing: AppSpacing.md) {
                 Image(systemName: iconName(for: destination, selected: isSelected))

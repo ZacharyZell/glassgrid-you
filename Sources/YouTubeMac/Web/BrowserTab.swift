@@ -210,6 +210,18 @@ public final class BrowserTab: NSObject, Identifiable {
     var onDidFinishNavigation: ((UUID, URL) -> Void)?
 
     @ObservationIgnored
+    var geolocationEnabledProvider: () -> Bool = { false }
+
+    @ObservationIgnored
+    var onRequestLocationPermissionIfNeeded: (() -> Void)?
+
+    @ObservationIgnored
+    var onGeolocationRequest: ((_ enableHighAccuracy: Bool) async -> Result<StreamingGeolocationFix, StreamingLocationError>)?
+
+    @ObservationIgnored
+    var onSubscriptionFeedCaptured: ((_ profileID: UUID, _ items: [[String: Any]]) -> Void)?
+
+    @ObservationIgnored
     public var authFlowServiceID: String?
 
     @ObservationIgnored
@@ -303,6 +315,26 @@ public final class BrowserTab: NSObject, Identifiable {
             forMainFrameOnly: false
         )
         configuration.userContentController.addUserScript(subframeScript)
+
+        let usesNativeWKGeolocation: Bool
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            usesNativeWKGeolocation = true
+        } else {
+            usesNativeWKGeolocation = false
+        }
+        #else
+        usesNativeWKGeolocation = false
+        #endif
+
+        if !usesNativeWKGeolocation {
+            let geolocationScript = WKUserScript(
+                source: EnhancementScript.geolocationShimScript,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            configuration.userContentController.addUserScript(geolocationScript)
+        }
 
         let webView = InteractiveWebView(frame: .zero, configuration: configuration)
         webView.allowsBackForwardNavigationGestures = true
@@ -942,6 +974,9 @@ public final class BrowserTab: NSObject, Identifiable {
         onVideoEnded = nil
         onWatchProgress = nil
         onDidFinishNavigation = nil
+        onRequestLocationPermissionIfNeeded = nil
+        onGeolocationRequest = nil
+        onSubscriptionFeedCaptured = nil
         lastSkippedSponsorSegment = nil
         currentSponsorVideoID = ""
         currentSponsorSegments = []
@@ -1445,6 +1480,28 @@ extension BrowserTab: WKUIDelegate {
         let response = alert.runModal()
         return response == .alertFirstButtonReturn
     }
+
+    #if compiler(>=6.4)
+    @available(macOS 27.0, *)
+    public func webView(
+        _ webView: WKWebView,
+        requestGeolocationPermissionFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo
+    ) async -> WKPermissionDecision {
+        guard webView === self.webView,
+              frame.isMainFrame,
+              StreamingGeolocationPolicy.evaluate(
+                  scheme: origin.protocol,
+                  host: origin.host,
+                  isMainFrame: frame.isMainFrame,
+                  isLocationFeatureEnabled: geolocationEnabledProvider()
+              ).isAllowed else {
+            return .deny
+        }
+        onRequestLocationPermissionIfNeeded?()
+        return .grant
+    }
+    #endif
 }
 
 extension BrowserTab: WKScriptMessageHandler {
@@ -1607,6 +1664,18 @@ extension BrowserTab: WKScriptMessageHandler {
                     videoDescription = sanitized.text
                     videoDescriptionWasTruncated = wasTruncated
                 }
+            } else if event == "subscriptionFeedCaptured" {
+                let currentURL = webView.url ?? url
+                guard message.frameInfo.isMainFrame,
+                      YouTubeURLRouter.isStandardYouTubeHost(currentURL.host),
+                      currentURL.path.lowercased().hasPrefix("/feed/subscriptions"),
+                      let rawItems = body["items"] as? [[String: Any]],
+                      !rawItems.isEmpty else {
+                    return
+                }
+                onSubscriptionFeedCaptured?(profileID, Array(rawItems.prefix(30)))
+            } else if event == "geolocationRequest" {
+                handleGeolocationScriptMessage(body: body, frameInfo: message.frameInfo)
             }
             return
         }
@@ -1619,13 +1688,23 @@ extension BrowserTab: WKScriptMessageHandler {
             headingHint: AgentSecurity.sanitizeWebText(body["headingHint"] as? String ?? "", maxLength: 180).text
         )
 
+        let rawChannelURL = (body["channelURL"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawChannelID = (body["channelId"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedChannelURL: String = {
+            if let validChannelID = Self.validatedYouTubeChannelID(rawChannelID),
+               rawChannelURL.isEmpty || rawChannelURL.contains("/@") || ChannelInboxClient.extractChannelID(from: rawChannelURL) == nil {
+                return "https://www.youtube.com/channel/\(validChannelID)"
+            }
+            return rawChannelURL
+        }()
+
         let isPassthrough = CleanBoxRules.profile(for: webView.url ?? url)?.strategy == .companionPassthrough
         let newMainStatus = MediaStatus(
             hasVideo: body["hasVideo"] as? Bool ?? false,
             isPlaying: body["isPlaying"] as? Bool ?? false,
             title: body["title"] as? String ?? "",
             channel: body["channel"] as? String ?? "",
-            channelURLString: body["channelURL"] as? String ?? "",
+            channelURLString: resolvedChannelURL,
             urlString: body["urlString"] as? String ?? url.absoluteString,
             isMuted: body["isMuted"] as? Bool ?? false,
             isPiP: body["isPiP"] as? Bool ?? false,
@@ -1682,5 +1761,122 @@ extension BrowserTab: WKScriptMessageHandler {
                 onWatchProgress?(videoID, effectiveTitle, mediaStatus.channel, mediaStatus.channelURLString, currentTime, duration, isNewChannelRecord)
             }
         }
+    }
+
+    private func handleGeolocationScriptMessage(body: [String: Any], frameInfo: WKFrameInfo) {
+        guard frameInfo.isMainFrame,
+              let validRequestID = StreamingGeolocationPolicy.validatedRequestID(body["requestId"]) else {
+            return
+        }
+
+        let action = (body["action"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if action == "clearWatch" {
+            return
+        }
+        guard action == "getCurrentPosition" || action == "watchPosition" else {
+            resolveGeolocationRequest(
+                requestID: validRequestID,
+                payload: ["ok": false, "code": 2, "message": "Unsupported geolocation action."]
+            )
+            return
+        }
+
+        let origin = frameInfo.securityOrigin
+        let decision = StreamingGeolocationPolicy.evaluate(
+            scheme: origin.protocol,
+            host: origin.host,
+            isMainFrame: frameInfo.isMainFrame,
+            isLocationFeatureEnabled: geolocationEnabledProvider()
+        )
+        guard decision.isAllowed else {
+            let deniedMsg = decision == .denyDisabled
+                ? "Location Services for Live TV is disabled in GlassGrid You Settings."
+                : "Location access is not allowed for this origin."
+            resolveGeolocationRequest(
+                requestID: validRequestID,
+                payload: ["ok": false, "code": 1, "message": deniedMsg]
+            )
+            return
+        }
+
+        guard let onGeolocationRequest else {
+            resolveGeolocationRequest(
+                requestID: validRequestID,
+                payload: ["ok": false, "code": 2, "message": "Location bridge unavailable."]
+            )
+            return
+        }
+
+        let enableHighAccuracy = body["enableHighAccuracy"] as? Bool ?? false
+        Task { @MainActor [weak self] in
+            let result = await onGeolocationRequest(enableHighAccuracy)
+            guard let self, !self.isTornDown else { return }
+
+            guard self.geolocationEnabledProvider() else {
+                self.resolveGeolocationRequest(
+                    requestID: validRequestID,
+                    payload: [
+                        "ok": false,
+                        "code": 1,
+                        "message": "Location Services for Live TV is disabled in GlassGrid You Settings."
+                    ]
+                )
+                return
+            }
+
+            switch result {
+            case .success(let fix):
+                guard fix.latitude.isFinite, fix.longitude.isFinite else {
+                    self.resolveGeolocationRequest(
+                        requestID: validRequestID,
+                        payload: ["ok": false, "code": 2, "message": "Unable to determine current location."]
+                    )
+                    return
+                }
+                var coords: [String: Any] = [
+                    "latitude": fix.latitude,
+                    "longitude": fix.longitude,
+                    "accuracy": fix.accuracy.isFinite ? fix.accuracy : 0
+                ]
+                if let alt = fix.altitude, alt.isFinite { coords["altitude"] = alt }
+                if let altAcc = fix.altitudeAccuracy, altAcc.isFinite { coords["altitudeAccuracy"] = altAcc }
+                if let heading = fix.heading, heading.isFinite { coords["heading"] = heading }
+                if let speed = fix.speed, speed.isFinite { coords["speed"] = speed }
+                let payload: [String: Any] = [
+                    "ok": true,
+                    "coords": coords,
+                    "timestamp": fix.timestampMs.isFinite ? fix.timestampMs : Date().timeIntervalSince1970 * 1000.0
+                ]
+                self.resolveGeolocationRequest(requestID: validRequestID, payload: payload)
+
+            case .failure(let error):
+                self.resolveGeolocationRequest(
+                    requestID: validRequestID,
+                    payload: [
+                        "ok": false,
+                        "code": error.w3cCode,
+                        "message": error.message
+                    ]
+                )
+            }
+        }
+    }
+
+    private func resolveGeolocationRequest(requestID: Int, payload: [String: Any]) {
+        guard !isTornDown,
+              (1...StreamingGeolocationPolicy.maxRequestID).contains(requestID),
+              JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let jsonString = String(data: data, encoding: .utf8) else {
+            return
+        }
+        evaluate("window.__ytmacResolveGeolocation && window.__ytmacResolveGeolocation(\(requestID), \(jsonString));")
+    }
+
+    private static func validatedYouTubeChannelID(_ raw: String) -> String? {
+        guard raw.hasPrefix("UC"), raw.count >= 22 else { return nil }
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+        guard raw.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return raw
     }
 }

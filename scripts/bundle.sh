@@ -7,8 +7,8 @@ cd "$ROOT_DIR"
 APP_NAME="GlassGrid You"
 EXECUTABLE_NAME="GlassGridYou"
 BUNDLE_ID="com.glassgridyou.mac"
-APP_VERSION="${APP_VERSION:-1.9.0}"
-APP_BUILD="${APP_BUILD:-15}"
+APP_VERSION="${APP_VERSION:-1.10.0}"
+APP_BUILD="${APP_BUILD:-16}"
 SKIP_INSTALL="${SKIP_INSTALL:-0}"
 SKIP_BUNDLED_PLUGINS="${SKIP_BUNDLED_PLUGINS:-0}"
 ENABLE_HARDENED_RUNTIME="${ENABLE_HARDENED_RUNTIME:-0}"
@@ -28,6 +28,7 @@ BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 ICONSET_DIR="$BUILD_DIR/AppIcon.iconset"
 ENTITLEMENTS_PATH="$ROOT_DIR/scripts/entitlements.plist"
+CLI_ENTITLEMENTS_PATH="$ROOT_DIR/scripts/entitlements-cli.plist"
 INSTALL_PATH="/Applications/$APP_NAME.app"
 
 echo "==> Building release binary..."
@@ -245,6 +246,10 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <false/>
     <key>NSSupportsSuddenTermination</key>
     <false/>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>GlassGrid You uses macOS Location Services only when you enable Live TV Location Services so trusted apps like YouTube TV can verify your local broadcast area.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>GlassGrid You uses macOS Location Services only when you enable Live TV Location Services so trusted apps like YouTube TV can verify your local broadcast area.</string>
 $SPARKLE_PLIST_ENTRIES
     <key>CFBundleDocumentTypes</key>
     <array>
@@ -406,9 +411,9 @@ sign_item "$SPARKLE_VER/Updater.app"
 # 3. Sparkle.framework bundle itself
 sign_item "$SPARKLE_DST"
 
-# 3b. Embedded glassgrid CLI/MCP executable in Contents/MacOS/
-if [[ "$ENABLE_HARDENED_RUNTIME" == "1" && -f "$ENTITLEMENTS_PATH" ]]; then
-    sign_item "$APP_BUNDLE/Contents/MacOS/glassgrid" --identifier "com.glassgridyou.mac.cli" --entitlements "$ENTITLEMENTS_PATH"
+# 3b. Embedded glassgrid CLI/MCP executable in Contents/MacOS/ (never grant location entitlement to CLI)
+if [[ "$ENABLE_HARDENED_RUNTIME" == "1" && -f "$CLI_ENTITLEMENTS_PATH" ]]; then
+    sign_item "$APP_BUNDLE/Contents/MacOS/glassgrid" --identifier "com.glassgridyou.mac.cli" --entitlements "$CLI_ENTITLEMENTS_PATH"
 else
     sign_item "$APP_BUNDLE/Contents/MacOS/glassgrid" --identifier "com.glassgridyou.mac.cli"
 fi

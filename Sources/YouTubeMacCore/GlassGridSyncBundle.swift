@@ -18,6 +18,7 @@ public struct GlassGridSyncSettings: Codable, Equatable, Sendable {
     public var isSidebarVisible: Bool
     public var compactHeaderMode: Bool
     public var showHomeShelf: Bool
+    public var useNativeHomeScreen: Bool
     public var showMenuBarControls: Bool
     public var notchMediaHUDEnabled: Bool
 
@@ -86,6 +87,7 @@ public struct GlassGridSyncSettings: Codable, Equatable, Sendable {
         case isSidebarVisible
         case compactHeaderMode
         case showHomeShelf
+        case useNativeHomeScreen
         case showMenuBarControls
         case notchMediaHUDEnabled
         case startupDestination
@@ -147,6 +149,7 @@ public struct GlassGridSyncSettings: Codable, Equatable, Sendable {
         isSidebarVisible: Bool = true,
         compactHeaderMode: Bool = false,
         showHomeShelf: Bool = true,
+        useNativeHomeScreen: Bool = true,
         showMenuBarControls: Bool = true,
         notchMediaHUDEnabled: Bool = false,
         startupDestination: StartupDestination = .home,
@@ -206,6 +209,7 @@ public struct GlassGridSyncSettings: Codable, Equatable, Sendable {
         self.isSidebarVisible = isSidebarVisible
         self.compactHeaderMode = compactHeaderMode
         self.showHomeShelf = showHomeShelf
+        self.useNativeHomeScreen = useNativeHomeScreen
         self.showMenuBarControls = showMenuBarControls
         self.notchMediaHUDEnabled = notchMediaHUDEnabled
         self.startupDestination = startupDestination
@@ -271,6 +275,7 @@ public struct GlassGridSyncSettings: Codable, Equatable, Sendable {
             isSidebarVisible: try c.decodeIfPresent(Bool.self, forKey: .isSidebarVisible) ?? defaults.isSidebarVisible,
             compactHeaderMode: try c.decodeIfPresent(Bool.self, forKey: .compactHeaderMode) ?? defaults.compactHeaderMode,
             showHomeShelf: try c.decodeIfPresent(Bool.self, forKey: .showHomeShelf) ?? defaults.showHomeShelf,
+            useNativeHomeScreen: try c.decodeIfPresent(Bool.self, forKey: .useNativeHomeScreen) ?? defaults.useNativeHomeScreen,
             showMenuBarControls: try c.decodeIfPresent(Bool.self, forKey: .showMenuBarControls) ?? defaults.showMenuBarControls,
             notchMediaHUDEnabled: try c.decodeIfPresent(Bool.self, forKey: .notchMediaHUDEnabled) ?? defaults.notchMediaHUDEnabled,
             startupDestination: try c.decodeIfPresent(StartupDestination.self, forKey: .startupDestination) ?? defaults.startupDestination,
@@ -533,7 +538,7 @@ public enum GlassGridSyncBundleError: Error, LocalizedError, Equatable, Sendable
 /// Pure, bounded encoder, decoder, security validator, and merge engine for `.glassgrid` sync bundles.
 public enum GlassGridSyncBundleCodec {
     public static let currentSchemaVersion = 1
-    public static let currentAppVersion = "1.9.0"
+    public static let currentAppVersion = "1.10.0"
     public static let maxPayloadBytes = 2 * 1024 * 1024
     public static let maxWorkspaces = 16
     public static let maxMultiviewPresets = 32
